@@ -40,7 +40,7 @@ jobs:
           AUTOMATION_MODE: ${{ vars.AUTOMATION_MODE }}
         run: python automation-foundation/monecloud_website_audit.py cloud --public automation-foundation/wie_catalog_public.pem --output "$RUNNER_TEMP/wie-catalog.enc.json"
       - name: Upload encrypted metadata only
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: om-ai-wie-encrypted
           path: ${{ runner.temp }}/wie-catalog.enc.json
