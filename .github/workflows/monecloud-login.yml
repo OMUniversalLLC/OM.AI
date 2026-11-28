@@ -1,4 +1,4 @@
-name: OM AI MoneCloud Exact Sales Summary Discovery
+name: OM AI MoneCloud Sales Extraction Validation
 
 on:
   push:
@@ -12,6 +12,7 @@ on:
       - 'automation-foundation/monecloud_inventory_v2.py'
       - 'automation-foundation/monecloud_puzzle.py'
       - 'automation-foundation/monecloud_sales_summary.py'
+      - 'automation-foundation/monecloud_sales_extract.py'
       - 'automation-foundation/monecloud_puzzle_navigation.py'
   workflow_dispatch:
 
@@ -61,6 +62,9 @@ jobs:
 
       - name: Test exact Sales Summary loader with synthetic data
         run: python automation-foundation/monecloud_sales_summary.py
+
+      - name: Test Sales Summary financial extraction with synthetic data
+        run: python automation-foundation/monecloud_sales_extract.py
 
       - name: Verify MoneCloud login
 
