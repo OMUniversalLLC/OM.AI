@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 
 from monecloud_mapper import MODULES
 from monecloud_inventory_v2 import inspect_inventory
+from monecloud_puzzle import puzzle_discovery
 
 HOST = "monecloud.aboveo.com"
 INVENTORY_PATH = "/pricebook/inventory"
@@ -131,7 +132,7 @@ def deep_map_dashboard(page):
     print("OM AI PHASE 5 STARTED")
 
     inspect_navigation(page)
-    inspect_inventory(page)
+    puzzle_discovery(page)
 
     print("Unknown business controls clicked: 0")
     print("Business records exported: 0")
