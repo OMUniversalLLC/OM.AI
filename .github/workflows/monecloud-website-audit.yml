@@ -1,0 +1,48 @@
+name: OM AI Website Intelligence Audit
+on:
+  push:
+    branches: [feature/automation-foundation]
+    paths:
+      - 'automation-foundation/monecloud_website_audit.py'
+      - 'automation-foundation/wie_catalog_public.pem'
+      - '.github/workflows/monecloud-website-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: om-ai-monecloud-login
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    environment: om-ai-automation
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          pip install -r automation-foundation/requirements.txt
+          pip install cryptography==46.0.4
+          python -m playwright install --with-deps chromium
+      - name: Test audit and encryption
+        run: python automation-foundation/monecloud_website_audit.py test
+      - name: Audit authenticated website
+        env:
+          MONECLOUD_USERNAME: ${{ secrets.MONECLOUD_USERNAME }}
+          MONECLOUD_PASSWORD: ${{ secrets.MONECLOUD_PASSWORD }}
+          MONECLOUD_STORE_ID: ${{ secrets.MONECLOUD_STORE_ID }}
+          MONECLOUD_ENABLED: ${{ vars.MONECLOUD_ENABLED }}
+          AUTOMATION_MODE: ${{ vars.AUTOMATION_MODE }}
+        run: python automation-foundation/monecloud_website_audit.py cloud --public automation-foundation/wie_catalog_public.pem --output "$RUNNER_TEMP/wie-catalog.enc.json"
+      - name: Upload encrypted metadata only
+        uses: actions/upload-artifact@v4
+        with:
+          name: om-ai-wie-encrypted
+          path: ${{ runner.temp }}/wie-catalog.enc.json
+          retention-days: 1
+          if-no-files-found: error
