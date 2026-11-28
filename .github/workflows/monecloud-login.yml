@@ -1,4 +1,4 @@
-name: OM AI MoneCloud Direct Report Discovery
+name: OM AI MoneCloud Exact Sales Summary Discovery
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - 'automation-foundation/monecloud_deep_mapper.py'
       - 'automation-foundation/monecloud_inventory_v2.py'
       - 'automation-foundation/monecloud_puzzle.py'
+      - 'automation-foundation/monecloud_sales_summary.py'
       - 'automation-foundation/monecloud_puzzle_navigation.py'
   workflow_dispatch:
 
@@ -57,6 +58,9 @@ jobs:
 
       - name: Test puzzle navigation with synthetic data
         run: python automation-foundation/monecloud_puzzle_navigation.py
+
+      - name: Test exact Sales Summary loader with synthetic data
+        run: python automation-foundation/monecloud_sales_summary.py
 
       - name: Verify MoneCloud login
 

@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from monecloud_inventory_v2 import SCAN, STORE_CONTEXT
 from monecloud_puzzle_navigation import open_menu
+from monecloud_sales_summary import load_sales_summary
 
 HOST = "monecloud.aboveo.com"
 HOME = "https://" + HOST + "/user/puzzleMainPage"
@@ -343,7 +344,7 @@ def puzzle_discovery_v6f(page):
 
 
 # ==========================================
-# PHASE 6G: VERIFIED DIRECT REPORT ROUTES
+# PHASE 6H: VERIFIED DIRECT REPORT ROUTES
 # ==========================================
 
 VERIFIED_ROUTES = {
@@ -439,7 +440,7 @@ def puzzle_discovery(page):
     from types import SimpleNamespace
 
     print("================================")
-    print("PHASE 6G DIRECT REPORT DISCOVERY")
+    print("PHASE 6H DIRECT REPORT DISCOVERY")
     print("================================")
 
     store = os.environ.get(
@@ -476,12 +477,14 @@ def puzzle_discovery(page):
 
         direct_route(page, "Store Sales")
 
+        def verify_sales_context():
+            if not report_route_valid(page, "Store Sales"):
+                raise RuntimeError("Sales destination changed")
+            if not any(account_context(frame, store) for frame in frames(active_context)):
+                raise RuntimeError("Sales account context unverified")
+
         results["Store Sales"] = (
-            inspect_report(
-                active_context,
-                "Store Sales",
-                SALES_TABS,
-            )
+            load_sales_summary(page, verify_sales_context)
             and report_route_valid(page, "Store Sales")
         )
 
@@ -551,7 +554,7 @@ def puzzle_discovery(page):
     # INDEPENDENT VALIDATION RESULTS
 
     print("================================")
-    print("PHASE 6G FINAL RESULTS")
+    print("PHASE 6H FINAL RESULTS")
     print("================================")
 
     for module, passed in results.items():
@@ -579,10 +582,10 @@ def puzzle_discovery(page):
         results["Store Sales"]
         and results["Grocery Purchases"]
     ):
-        print("PHASE 6G REPORT DISCOVERY: INCOMPLETE")
+        print("PHASE 6H REPORT DISCOVERY: INCOMPLETE")
         raise RuntimeError(
             "Required report structures not verified"
         )
 
-    print("PHASE 6G REPORT DISCOVERY: PASSED")
+    print("PHASE 6H REPORT DISCOVERY: PASSED")
     print("Full data extraction: NOT YET VERIFIED")
