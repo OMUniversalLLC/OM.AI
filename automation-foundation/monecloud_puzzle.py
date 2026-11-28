@@ -9,6 +9,8 @@ from monecloud_inventory_v2 import SCAN, STORE_CONTEXT
 from monecloud_puzzle_navigation import open_menu
 from monecloud_sales_summary import load_sales_summary
 from monecloud_sales_extract import validate_sales_extract
+from monecloud_sales_extract import extract as extract_summary
+from monecloud_daily_sales import load_daily_sales
 
 HOST = "monecloud.aboveo.com"
 HOME = "https://" + HOST + "/user/puzzleMainPage"
@@ -467,6 +469,7 @@ def puzzle_discovery(page):
     results = {
         "Store Sales": False,
         "Sales Summary Extraction": False,
+        "Daily Sales Extraction": False,
         "Grocery Sales": False,
         "Grocery Purchases": False,
         "Inventory Sample": False,
@@ -492,6 +495,12 @@ def puzzle_discovery(page):
 
         if results["Store Sales"]:
             results["Sales Summary Extraction"] = validate_sales_extract(page, verify_sales_context)
+            if results["Sales Summary Extraction"]:
+                summary = extract_summary(page, verify_sales_context)
+                try:
+                    results["Daily Sales Extraction"] = load_daily_sales(page, verify_sales_context, summary)
+                except Exception as exc:
+                    print("Phase 7B daily extraction error:", type(exc).__name__)
 
     except Exception as exc:
 
@@ -598,4 +607,8 @@ def puzzle_discovery(page):
         print("PHASE 7A EXTRACTION GATE: BLOCKED")
         raise RuntimeError("Core sales extraction not verified")
     print("PHASE 7A EXTRACTION GATE: PASSED")
+    if not results["Daily Sales Extraction"]:
+        print("PHASE 7B DAILY EXTRACTION GATE: BLOCKED")
+        raise RuntimeError("Daily Sales extraction not verified")
+    print("PHASE 7B DAILY EXTRACTION GATE: PASSED")
     print("Private synchronization: NOT ENABLED")
