@@ -12,7 +12,7 @@ HOST='monecloud.aboveo.com'
 HOME='/user/puzzleMainPage'
 LOGIN='https://www.mostedge.com/login'
 # Confirmed from the signed-in navigation diagnostic. No administrative routes.
-APPROVED=(HOME,'/shifts/index','/groceryAudit/index','/storeExpenses/index','/pricebook/inventory','/lottery/index')
+APPROVED=(HOME,'/shifts/index','/groceryAudit/index','/storeExpenses/index','/pricebook/inventory','/lottery/index','/fuelAudit/fuelMargins','/fuelAudit/fuelPumpPrices','/fuelAudit/ustReadings','/groceryAudit/atmCashDrops','/groceryAudit/bankReconcilation','/groceryAudit/financialsIndex','/shifts/posTransactions','/storeExpenses/purchaseindex','/taxSummary/accountingSummary','/taxSummary/monthlyInvoicesMain','/taxSummary/monthlyTaxSummary')
 DENY=re.compile(r'logout|signout|delete|remove|save|update|edit|create|insert|submit|approve|cancel|reset|export|download|admin|setup|pending|pospush',re.I)
 
 def path_only(url):
@@ -58,7 +58,7 @@ def open_report(page,path,approved):
     if path not in approved or DENY.search(path):return 'blocked'
     response=page.goto('https://'+HOST+path,wait_until='domcontentloaded',timeout=30000)
     if not response or response.status>=400 or observed_endpoint(page.url)!=path:return 'unverified'
-    page.wait_for_timeout(1800)
+    page.wait_for_timeout(10000)
     if page.locator('input[type=password]:visible').count():return 'authentication_required'
     return 'reached'
 
@@ -74,8 +74,10 @@ def summarize(pages):
         for f in p.get('frames',[]):
             if 'schema' not in f:continue
             for t in f['schema']['tables']:
-                if not t['id'] or t['clone']:continue
-                key=p['path']+'#'+t['id']
+                if t['clone'] or not t['visible'] or not t['headers']:continue
+                if re.search(r'password|credential|login',t['id'],re.I):continue
+                anon=hashlib.sha256(json.dumps(t['headers'],sort_keys=True).encode()).hexdigest()[:16]
+                key=p['path']+'#'+(t['id'] or 'header-'+anon)
                 out[key]=hashlib.sha256(json.dumps({'headers':t['headers'],'columns':t['columnCounts']},sort_keys=True).encode()).hexdigest()
     return out
 
@@ -139,10 +141,28 @@ def login(ctx,store):
         else:break
     raise RuntimeError('Expected dashboard/account not verified; MFA or redirect may require review')
 
+# Narrowly scoped exceptions for report requests observed in the first audit.
+REPORT_POSTS={
+    '/shifts/index':'/shifts/getSummary',
+    '/groceryAudit/index':'/groceryAudit/auditSearch',
+    '/storeExpenses/index':'/storeExpenses/getExpensesSummary',
+    '/pricebook/inventory':'/pricebook/inventorySummary',
+    '/lottery/index':'/cloudLottery/getLotterySales',
+}
+def permit_report_post(method, url, resource, navigation, origin_page):
+    if method!='POST' or navigation or resource not in ('xhr','fetch'):
+        return False
+    target=path_only(url)
+    return bool(target and REPORT_POSTS.get(path_only(origin_page))==target)
+
 def catalog(ctx,page,store):
     approved=set(APPROVED); requests=set(); blocked=set(); pages=[]
     def gate(route):
         req=route.request;path=observed_endpoint(req.url)
+        try: origin=req.frame.url
+        except Exception: origin=''
+        if permit_report_post(req.method,req.url,req.resource_type,req.is_navigation_request(),origin):
+            route.continue_();return
         if req.method not in ('GET','HEAD','OPTIONS') or (req.is_navigation_request() and path_only(req.url) not in approved) or (req.resource_type in ('xhr','fetch') and not path) or (path and DENY.search(path)):
             blocked.add((req.method,path or '[unclassified]'));route.abort();return
         route.continue_()
@@ -156,6 +176,9 @@ def catalog(ctx,page,store):
             status='reached' if path==HOME and observed_endpoint(page.url)==HOME else open_report(page,path,approved)
             rec={'path':path,'status':status,'frames':[]}
             if status=='reached':
+                deadline=time.monotonic()+8
+                while not account_ok(page,store) and time.monotonic()<deadline:
+                    page.wait_for_timeout(500)
                 rec['account_context_verified']=account_ok(page,store)
                 # Avoid reading a report if account context is absent.
                 if rec['account_context_verified']:rec['frames']=scan_page(page)
@@ -164,7 +187,7 @@ def catalog(ctx,page,store):
         except Exception as exc:pages.append({'path':path,'status':type(exc).__name__,'frames':[]})
     links={c['path'] for rec in pages for f in rec['frames'] for c in f.get('schema',{}).get('controls',[]) if c['path']}
     candidates=sorted(x for x in links if x not in approved and not DENY.search(x));index=summarize(pages)
-    report={'created_utc':datetime.now(timezone.utc).isoformat(),'mode':'protected_structural_discovery','pages':pages,'unvisited_candidates':candidates,'excluded_action_routes':sorted(x for x in links if DENY.search(x)),'observed_requests':[dict(method=m,path=p,status=s,resource=t) for m,p,s,t in sorted(requests)],'blocked_requests':[dict(method=m,path=p) for m,p in sorted(blocked)],'schema_index':index,'limitations':['Only approved static routes; no unknown controls clicked.','Post-login non-GET/HEAD/OPTIONS and unknown navigation blocked; legitimate report queries may not load.','Account context is not independent report scope.','No raw financial records intentionally captured. Structural labels and route metadata are private.','Backend database storage is not directly observable.']}
+    report={'created_utc':datetime.now(timezone.utc).isoformat(),'mode':'protected_structural_discovery','pages':pages,'unvisited_candidates':candidates,'excluded_action_routes':sorted(x for x in links if DENY.search(x)),'observed_requests':[dict(method=m,path=p,status=s,resource=t) for m,p,s,t in sorted(requests)],'blocked_requests':[dict(method=m,path=p) for m,p in sorted(blocked)],'schema_index':index,'limitations':['Only approved static routes; no unknown controls clicked.','Only five previously observed, page-bound report POST patterns are allowed; all other non-GET/HEAD/OPTIONS and unknown navigation blocked. Report semantics are inferred from UI behavior, not server implementation.','Account context is not independent report scope.','No raw financial records intentionally captured. Structural labels and route metadata are private.','Backend database storage is not directly observable.']}
     print('WIE approved routes:',len(approved),flush=True);print('WIE account-verified pages:',sum(x['status']=='reached' for x in pages),flush=True);print('WIE candidate routes:',len(candidates),flush=True);print('WIE indexed tables:',len(index),flush=True);print('WIE blocked request patterns:',len(blocked),flush=True)
     return report
 
@@ -201,6 +224,15 @@ def selftest():
     assert path_only('https://other.test/shifts/index') is None
     assert path_only('https://'+HOST+'/report/123') is None
     assert DENY.search('/admin/update')
+    base='https://'+HOST
+    for origin,target in REPORT_POSTS.items():
+        assert permit_report_post('POST',base+target,'xhr',False,base+origin)
+        assert not permit_report_post('POST',base+target,'document',True,base+origin)
+        assert not permit_report_post('POST',base+target+'?x=1','xhr',False,base+origin)
+        assert not permit_report_post('POST',base+target,'xhr',False,base+HOME)
+        assert not permit_report_post('POST','https://other.test'+target,'xhr',False,base+origin)
+    assert not permit_report_post('POST',base+'/shifts/save','xhr',False,base+'/shifts/index')
+    print('WIE V3 request policy tests passed.')
     opts={'headless':True}
     if os.environ.get('OM_TEST_CHROMIUM'):opts['executable_path']=os.environ['OM_TEST_CHROMIUM']
     with sync_playwright() as p:
@@ -212,6 +244,8 @@ def selftest():
             assert r['tables'][0]['sampleTypes']==[['date','currency']] and r['tables'][1]['clone']
             assert r['forms'][0]['fields'][1]['optionCount']==1
             assert len(summarize([{'path':'/shifts/index','frames':[{'schema':r}]}]))==1
+            page.locator('#dayResultsTable').evaluate('e=>e.hidden=true')
+            assert not summarize([{'path':'/shifts/index','frames':[{'schema':page.evaluate(SCAN)}]}])
         finally:b.close()
     print('Website Intelligence Engine synthetic checks passed.')
 
