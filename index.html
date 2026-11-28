@@ -49,15 +49,22 @@
 .camera-live-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .camera-live-form input{min-width:0;max-width:100%;width:320px;padding:8px;border:1px solid var(--line);border-radius:8px}
 </style>
-</head><body><div id="app" class="loading-app">Loading dashboard</div><div id="toast-host" aria-live="polite"></div><script>window.OMAI_DEMO=true;window.OMAI_DEMO_DATA={"user": {"name": "Dashboard visitor", "role": "Viewer"}, "stores": [{"store_id": "DEMO", "name": "OM AI Workspace"}], "store": {"store_id": "DEMO", "name": "OM AI Workspace"}, "summary": {"series": [], "sales_days": 0}, "forecast": {"status": "insufficient", "points": [], "note": "Sales records are required."}, "integration": {"weather": "Not connected", "traffic": "Not connected", "news": "Not connected"}, "isDemo": true, "timestamp": "Demo only", "alerts": [], "impacts": [], "sales": [], "inventory": [], "vendors": [], "expenses": [], "operations": [], "compliance": [], "tasks": [], "incidents": [], "events": [], "signals": []};</script><script>
+<style>
+/* OM AI V9A. Responsive translucent interface, no external asset dependency. */
+:root{--om-glass-bg:rgba(255,255,255,.78);--om-glass-border:rgba(148,163,184,.28);--om-glass-shadow:0 12px 36px rgba(35,56,95,.09)}
+body{background:radial-gradient(ellipse at 10% 0%,#c9defa 0,transparent 44%),radial-gradient(ellipse at 90% 20%,#e2dcfb 0,transparent 44%),#f2f5fc;background-attachment:fixed}
+.main,.content{background:transparent!important;min-width:0}.panel,.kpi,.header{border:1px solid var(--om-glass-border);box-shadow:var(--om-glass-shadow);backdrop-filter:blur(12px)}.panel,.kpi{background:var(--om-glass-bg);border-radius:18px}.header{background:rgba(255,255,255,.83)}.sidebar{box-shadow:8px 0 32px rgba(12,25,53,.10)}
+.om-intel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:16px 0}.om-intel-tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;padding:18px;cursor:pointer;color:inherit;font:inherit;min-width:0}.om-intel-tile:hover,.om-intel-tile:focus-visible{outline:2px solid #5277e9;outline-offset:2px}.om-intel-tile span{font-size:.86rem;color:#51637e}.om-intel-links,.om-intel-mode{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.om-intel-mode{margin-bottom:16px}.om-intel-mode [aria-pressed=true]{outline:2px solid #5876d4}.table-wrap{max-width:100%;overflow-x:auto}.om-intel-links .btn{white-space:normal}html[data-om-mode=compact] .om-intel-grid{grid-template-columns:1fr}html[data-om-mode=compact] .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-om-mode=desktop] .om-intel-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}@media(max-width:600px){.om-intel-mode .btn{min-height:44px}.om-intel-grid{grid-template-columns:1fr}.panel{padding:12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.section-top{flex-wrap:wrap}.header-right{flex-wrap:wrap}.om-intel-tile{min-height:94px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+</style></head><body><div id="app" class="loading-app">Loading dashboard</div><div id="toast-host" aria-live="polite"></div><script>window.OMAI_DEMO=true;window.OMAI_DEMO_DATA={"user": {"name": "Dashboard visitor", "role": "Viewer"}, "stores": [{"store_id": "DEMO", "name": "OM AI Workspace"}], "store": {"store_id": "DEMO", "name": "OM AI Workspace"}, "summary": {"series": [], "sales_days": 0}, "forecast": {"status": "insufficient", "points": [], "note": "Sales records are required."}, "integration": {"weather": "Not connected", "traffic": "Not connected", "news": "Not connected"}, "isDemo": true, "timestamp": "Demo only", "alerts": [], "impacts": [], "sales": [], "inventory": [], "vendors": [], "expenses": [], "operations": [], "compliance": [], "tasks": [], "incidents": [], "events": [], "signals": []};</script><script>
 (function () {
 'use strict';
-const NAV=[['overview','◈','Overview'],['workspace','▦','All modules'],['sheets','▦','Google Sheets'],['radar','◉','OM Radar'],['impact','⌘','OM Impact'],['salesreview','S','MoneCloud Sales Review'],['insights','▥','OM Insights'],['predict','⌁','OM Predict'],['alerts','◇','OM Alerts'],['watch','◌','OM Watch'],['cameras','▣','OM Cameras'],['traffic','↔','Vehicle Traffic'],['wifi','⌁','OM WiFi'],['pc','▣','OM PC'],['orchestrator','✦','OM Orchestrator'],['control','☷','OM Control'],['finance','＄','OM Finance'],['fuel','⛽','Fuel Sources'],['purchases','▤','Purchases'],['lottery','◇','Lottery'],['reports','▥','Reports'],['team','☷','Team & Incidents'],['compliance','▣','Compliance'],['settings','⚙','Settings']];
+const NAV=[['overview','◈','Overview'],['workspace','▦','All modules'],['sheets','▦','Google Sheets'],['radar','◉','OM Radar'],['impact','⌘','OM Impact'],['intelligence','✦','Intelligence Center'],['salesreview','S','MoneCloud Sales Review'],['insights','▥','OM Insights'],['predict','⌁','OM Predict'],['alerts','◇','OM Alerts'],['watch','◌','OM Watch'],['cameras','▣','OM Cameras'],['traffic','↔','Vehicle Traffic'],['wifi','⌁','OM WiFi'],['pc','▣','OM PC'],['orchestrator','✦','OM Orchestrator'],['control','☷','OM Control'],['finance','＄','OM Finance'],['fuel','⛽','Fuel Sources'],['purchases','▤','Purchases'],['lottery','◇','Lottery'],['reports','▥','Reports'],['team','☷','Team & Incidents'],['compliance','▣','Compliance'],['settings','⚙','Settings']];
 const titleMap=Object.fromEntries(NAV.map(x=>[x[0],x[2]]));
 const demo=Boolean(window.OMAI_DEMO);
 function dashboardRoute(hash) {
   const [view,query='']=hash.slice(1).split('?');
-  if(!Object.hasOwn(titleMap,view))return {view:'overview',camera:''};
+  if(!Object.hasOwn(titleMap,view))return {view:'intelligence',camera:''};
   const camera=view==='traffic'?new URLSearchParams(query).get('camera'):'';
   return {view,camera:validCameraOrigin(camera)};
 }
@@ -431,7 +438,7 @@ function renderCameraFeeds() {
 function updateDashboardStatus() {
   const banner=document.getElementById('dashboard-status');
   if(!banner)return;
-  let message=sheetsSignedIn()?'OM AI Dashboard · Google Sheets authorized':'OM AI Dashboard · Connect Google Sheets to view records';
+  let message=sheetsSignedIn()?'OM AI Dashboard · OM AI gateway authorized':'OM AI Dashboard · Connect Google Sheets to view records';
   if(sheetsSignedIn()&&workspaceResults.get(state.view)?.results.some(item=>item.status==='fulfilled'))message='OM AI Dashboard · Google Sheets data loaded';
   if(state.view==='traffic'||state.view==='cameras') {
     const connected=document.querySelectorAll('[data-camera-feed][data-result="live"]').length;
@@ -729,11 +736,11 @@ const storesSheets={
 const sheetModules={
   salesreview:['monecloud','daily_sales_staging'],
   traffic:['traffic','Live Traffic'],history:['traffic','Daily History'],insights:['sales','Daily Records'],reports:['sales','Daily Records'],
-  fuel:['sales','Mercury Sales Summary'],lottery:['sales','Mercury Sales Summary'],
+  fuel:['monecloud','fuel_daily_nearby_prices'],lottery:['sales','Mercury Sales Summary'],
   finance:['master','Support_Expenses'],control:['master','Mercury_Tasks'],
-  team:['master','Mercury_Tasks'],purchases:['sales','Mercury Delivery Costs']
+  team:['master','Mercury_Tasks'],purchases:['monecloud','vendor_purchase_issues'],alerts:['monecloud','vendor_open_actions']
 };
-// Private MoneCloud review. Uses the existing in-memory Google OAuth token.
+// Private MoneCloud review. Uses the in-memory OM AI viewer key.
 let mcReview=null, mcRequest=0;
 const mcSchemas={
  sync_runs:'run_id,observed_utc,source,status,rows_read,rows_staged,rows_rejected,message_code',
@@ -797,7 +804,7 @@ function mcTable(headers,rows){return '<div class="table-wrap"><table class="tab
 function renderMcReview(){
  const intro=section('MoneCloud sales review','Private completed snapshots. Provisional only; not approved for production accounting.');
  const button='<button class="btn" data-sheet-module="salesreview">Google Sheets connection</button>';
- if(!sheetsSignedIn()||!storesSheets.monecloud[1])return intro+'<div class="panel">'+empty('Private access required','Configure the MoneCloud workbook and connect your authorized Google account.')+button+'</div>';
+ if(!sheetsSignedIn()||!storesSheets.monecloud[1])return intro+'<div class="panel">'+empty('Private access required','Connect the configured Apps Script gateway with your OM AI viewer access code.')+button+'</div>';
  const s=mcReview;
  if(!s||s.error)return intro+'<div class="panel"><p role="status">'+esc(s?.error||'Reading latest completed snapshot...')+'</p>'+button+' <button class="btn" data-action="refresh">Refresh</button></div>';
  const match=s.monthlyTotal===s.calculated?'Matches calculated daily categories':'Does not match calculated daily categories';
@@ -835,49 +842,24 @@ async function readMcReview(){
  if(state.view==='salesreview')renderView();
 }
 
-const readScope='https://www.googleapis.com/auth/spreadsheets.readonly';
-const workbookSettingsKey='om-universal.om-ai.sheets-workbooks';
-function readWorkbookID(value){
-  const input=String(value??'').trim();
-  if(/^[A-Za-z0-9_-]{20,}$/.test(input))return input;
-  const match=input.match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})(?:\/[^?#\s]*)?(?:[?#][^\s]*)?$/);
-  return match?.[1]??'';
-}
-try {
-  const saved=JSON.parse(localStorage.getItem(workbookSettingsKey)||'{}');
-  for(const [key,book] of Object.entries(storesSheets))book[1]=readWorkbookID(saved?.[key]);
-} catch {}
-const webClientKey='om-universal.om-ai.sheets-web-client';
-const validClient=id=>/^[\w-]+\.apps\.googleusercontent\.com$/.test(id??'');
-const sheets={clientId:'',token:'',expires:0,auth:0,request:0,book:'traffic',tab:'Live Traffic',tabs:[],rows:[],page:0,message:'',traffic:null};
-try {const saved=localStorage.getItem(webClientKey);if(validClient(saved))sheets.clientId=saved;} catch {}
+// V8B — the deployment address is local configuration; viewer key is memory-only.
+const gatewaySetting='om-universal.om-ai.read-gateway-v8b';
+const validGateway=x=>/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(x||'');
+const sheets={gateway:'',token:'',expires:0,auth:0,request:0,book:'monecloud',tab:'daily_sales_staging',tabs:[],rows:[],page:0,message:'',traffic:null};
+try{const saved=localStorage.getItem(gatewaySetting);if(validGateway(saved))sheets.gateway=saved;}catch{}
 const sheetsSignedIn=()=>Boolean(sheets.token)&&Date.now()<sheets.expires;
 const makeRows=rows=>rows.length?'<div class="table-wrap"><table class="table"><tbody>'+
   rows.map(row=>'<tr>'+row.map(value=>'<td>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':
   '<p class="small muted">No rows in this range.</p>';
 function renderSheetIntegration(){
-  const signedIn=sheetsSignedIn(), book=storesSheets[sheets.book];
-  return section('Google Sheets','Read records in OM AI with your authorized Google account.')+
-    '<div class="panel"><form id="omSheetConnect" class="camera-live-form"><label for="omSheetClient">OAuth web client ID</label>'+
-    '<input id="omSheetClient" required value="'+esc(sheets.clientId)+'" placeholder="…apps.googleusercontent.com">'+
-    Object.entries(storesSheets).map(([key,item])=>'<label for="omWorkbook-'+key+'">'+esc(item[0])+'</label><input id="omWorkbook-'+key+'" value="'+esc(item[1])+'" placeholder="Workbook URL or ID">').join('')+
-    '<button class="btn btn-primary" type="submit">'+(signedIn?'Save and reconnect':'Connect Google Sheets')+'</button>'+
-    (signedIn?'<button class="btn" type="button" data-sheet-command="disconnect">Disconnect</button>':'')+
-    '</form><p class="small muted">The web client must allow https://omuniversalllc.github.io as a JavaScript origin. Access is read-only.</p>'+
-    '<p role="status" id="omSheetMessage">'+esc(sheets.message||(signedIn?'Google Sheets authorized.':'Google sign-in required.'))+'</p></div>'+
-    '<div class="panel"><div class="camera-live-form"><label for="omSheetBook">Workbook</label><select id="omSheetBook">'+
-    Object.entries(storesSheets).map(([key,item])=>'<option value="'+key+'" '+(key===sheets.book?'selected':'')+'>'+esc(item[0])+'</option>').join('')+
-    '</select><label for="omSheetTab">Tab</label><select id="omSheetTab" '+(signedIn&&sheets.tabs.length?'':'disabled')+'>'+
-    sheets.tabs.map(tab=>'<option '+(tab===sheets.tab?'selected':'')+'>'+esc(tab)+'</option>').join('')+
-    '</select>'+(book[1]?'<a href="https://docs.google.com/spreadsheets/d/'+book[1]+'/edit" target="_blank" rel="noopener noreferrer">Open workbook</a>':'<span class="small muted">Workbook link needed</span>')+'</div>'+
-    (signedIn?makeRows(sheets.rows)+'<button class="btn" data-sheet-command="prev" '+(sheets.page?'':'disabled')+'>Previous 100 rows</button> '+
-    '<button class="btn" data-sheet-command="next" '+(sheets.rows.length===100?'':'disabled')+'>Next 100 rows</button> '+
-    '<button class="btn" data-sheet-command="refresh">Refresh</button>':'<p>Connect Google Sheets to view rows here.</p>')+'</div>'+
-    '<div class="panel"><h3>Integration coverage</h3><ul>'+
-    '<li>Vehicle Traffic · Latest traffic counts and saved daily totals.</li>'+
-    '<li>Plant City Daily Sales · Daily records, fuel and lottery summaries, scanned items, modifiers, and waste.</li>'+
-    '<li>Operations Management Master · Store summaries, expenses, checks, and tasks.</li>'+
-    '<li>Radar, PC, Wi-Fi, live alerts, and dedicated inventory, purchases, and incidents views still require a source and field mapping.</li></ul></div>';
+ const signedIn=sheetsSignedIn();
+ return section('OM AI Data Connection','Read-only Apps Script gateway. No Google OAuth client or OM AI access required in the website.')+
+ '<div class="panel"><form id="omSheetConnect" class="camera-live-form"><label for="omGatewayUrl">Apps Script deployment URL</label><input id="omGatewayUrl" type="url" required value="'+esc(sheets.gateway)+'" placeholder="https://script.google.com/macros/s/.../exec">'+
+ '<label for="omViewerKey">OM AI viewer access code</label><input id="omViewerKey" type="password" required minlength="64" maxlength="64" autocomplete="off" placeholder="64-character viewer key">'+
+ '<button class="btn btn-primary" type="submit">'+(signedIn?'Reconnect':'Connect OM AI')+'</button>'+(signedIn?'<button type="button" class="btn" data-sheet-command="disconnect">Disconnect</button>':'')+
+ '</form><p class="small muted">The owner configures workbook IDs in Apps Script only. The viewer code is not saved in browser storage. Do not use the automation signing key here.</p><p role="status" id="omSheetMessage">'+esc(sheets.message||(signedIn?'OM AI access authorized.':'OM AI access code required.'))+'</p></div>'+
+ '<div class="panel"><div class="camera-live-form"><label for="omSheetBook">Data source</label><select id="omSheetBook">'+Object.entries(storesSheets).filter(([k,b])=>!signedIn||b[1]).map(([k,b])=>'<option value="'+k+'" '+(k===sheets.book?'selected':'')+'>'+esc(b[0])+'</option>').join('')+'</select><label for="omSheetTab">Tab</label><select id="omSheetTab" '+(signedIn&&sheets.tabs.length?'':'disabled')+'>'+sheets.tabs.map(tab=>'<option '+(tab===sheets.tab?'selected':'')+'>'+esc(tab)+'</option>').join('')+'</select></div>'+
+ (signedIn?makeRows(sheets.rows)+'<button class="btn" data-sheet-command="prev" '+(sheets.page?'':'disabled')+'>Previous 100 rows</button> <button class="btn" data-sheet-command="next" '+(sheets.rows.length===100?'':'disabled')+'>Next 100 rows</button> <button class="btn" data-sheet-command="refresh">Refresh</button>':'<p>Connect OM AI to read records.</p>')+'</div>';
 }
 function sheetMessage(message){
   sheets.message=message;
@@ -885,28 +867,23 @@ function sheetMessage(message){
   if(node)node.textContent=message;
   updateDashboardStatus();
 }
-let googleIdentityLoad;
-function loadSheetsIdentity(){
-  if(window.google?.accounts?.oauth2)return Promise.resolve();
-  if(!googleIdentityLoad)googleIdentityLoad=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src='https://accounts.google.com/gsi/client';
-    script.onload=resolve;
-    script.onerror=()=>{googleIdentityLoad=null;script.remove();reject(Error('Could not load Google sign-in.'));};
-    document.head.append(script);
-  });
-  return googleIdentityLoad;
+async function gatewayRequest(url,key,request){
+ if(!validGateway(url)||!(/^[a-f0-9]{64}$/.test(key||'')))throw Error('Invalid gateway configuration or access code.');
+ // Simple HTTPS POST avoids the custom-header preflight; never put the key in a URL.
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...request,key}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(45000)});
+ if(!response.ok)throw Error('Apps Script gateway HTTP '+response.status+'. Check deployment.');
+ const data=await response.json();
+ if(data?.ok!==true)throw Error(data?.code==='ACCESS_DENIED'?'OM AI access code rejected.':'Apps Script read rejected. Check the configured workbook and range.');
+ return data;
 }
 async function getSheet(book,path,params,token){
-  const workbookID=storesSheets[book][1];
-  if(!workbookID)throw Error('Add the '+storesSheets[book][0]+' workbook URL under Google Sheets.');
-  const url=new URL('https://sheets.googleapis.com/v4/spreadsheets/'+workbookID+path);
-  url.search=new URLSearchParams(params);
-  const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
-  if(response.status===401)throw Error('Google authorization expired. Connect again.');
-  if(response.status===403)throw Error('Google denied access. Check workbook permissions and the Sheets API setup.');
-  if(!response.ok)throw Error('Google Sheets returned HTTP '+response.status+'.');
-  return response.json();
+ if(!sheetsSignedIn()||token!==sheets.token||!storesSheets[book]?.[1])throw Error('Connect the configured OM AI data source.');
+ if(path==='')return gatewayRequest(sheets.gateway,token,{action:'meta',book});
+ if(!path.startsWith('/values/'))throw Error('Read route not supported.');
+ const a1=decodeURIComponent(path.slice('/values/'.length));
+ const match=/^'((?:[^']|'')+)'!([A-Z]{1,3}[1-9]\d{0,5}:[A-Z]{1,3}[1-9]\d{0,5})$/.exec(a1);
+ if(!match)throw Error('Invalid sheet range.');
+ return gatewayRequest(sheets.gateway,token,{action:'values',book,tab:match[1].replace(/''/g,"'"),range:match[2],render:params.valueRenderOption==='UNFORMATTED_VALUE'?'UNFORMATTED_VALUE':'FORMATTED_VALUE'});
 }
 async function getSheetValues(book,tab,range,token){
   const a1="'"+tab.replace(/'/g,"''")+"'!"+range;
@@ -928,7 +905,7 @@ async function refreshSheets(){
     const tabs=(data.sheets??[]).map(sheet=>sheet.properties).filter(sheet=>sheet.gridProperties);
     const selected=tabs.find(sheet=>sheet.title===tab)||tabs[0];
     const first=page*100+1,last=Math.min(selected?.gridProperties.rowCount??0,first+99);
-    const range='A'+first+':'+columnLabel(selected?.gridProperties.columnCount??0)+last;
+    const range='A'+first+':'+columnLabel(Math.min(64,selected?.gridProperties.columnCount??0))+last;
     const rows=first<=last?await getSheetValues(book,selected.title,range,token):[];
     if(request!==sheets.request||!sheetsSignedIn())return;
     Object.assign(sheets,{tabs:tabs.map(sheet=>sheet.title),tab:selected?.title??'',rows});
@@ -941,7 +918,9 @@ async function refreshSheets(){
   if(state.view==='sheets')renderView();
 }
 function resetSheets(){
+  intelReset();
   mcReset();
+  for(const b of Object.values(storesSheets))b[1]='';
   Object.assign(sheets,{token:'',expires:0,auth:sheets.auth+1,request:sheets.request+1,tabs:[],rows:[],page:0,message:'',traffic:null});
   workspaceResults.clear();
 }
@@ -975,43 +954,23 @@ function renderTrafficSheets(){
     '<div id="omSheetTraffic">'+trafficSheetsMarkup()+'</div></div>';
 }
 document.addEventListener('submit',async event=>{
-  if(event.target.id!=='omSheetConnect')return;
-  event.preventDefault();
-  const clientId=document.getElementById('omSheetClient').value.trim();
-  if(!validClient(clientId)){sheetMessage('Enter a web client ID ending in .apps.googleusercontent.com.');return;}
-  const configured={};
-  for(const key of Object.keys(storesSheets)){
-    const input=document.getElementById('omWorkbook-'+key).value.trim();
-    const id=readWorkbookID(input);
-    if(input&&!id){sheetMessage('Enter a Google Sheets URL or ID for '+storesSheets[key][0]+'.');return;}
-    configured[key]=id;
-  }
-  if(!Object.values(configured).some(Boolean)){sheetMessage('Add at least one workbook URL.');return;}
-  for(const [key,id] of Object.entries(configured))storesSheets[key][1]=id;
-  try{localStorage.setItem(workbookSettingsKey,JSON.stringify(configured));}catch{}
-  resetSheets();
-  if(!configured[sheets.book])selectSheet(Object.keys(configured).find(key=>configured[key]));
-  sheets.clientId=clientId;
-  renderView();
-  sheetMessage('Opening Google sign-in…');
-  const auth=sheets.auth;
-  try{
-    await loadSheetsIdentity();
-    if(auth!==sheets.auth)return;
-    window.google.accounts.oauth2.initTokenClient({
-      client_id:clientId,scope:readScope,include_granted_scopes:false,
-      error_callback:()=>{if(auth===sheets.auth)sheetMessage('Google sign-in closed or was blocked. Try again.');},
-      callback:response=>{
-        if(auth!==sheets.auth)return;
-        if(!response.access_token||!response.scope?.split(/\s+/).includes(readScope)){
-          sheetMessage(response.error==='access_denied'?'Google denied authorization. Check that the account is an approved test user for this OAuth client.':'Google did not grant read-only access.');return;
-        }
-        Object.assign(sheets,{clientId,token:response.access_token,expires:Date.now()+Number(response.expires_in||3600)*1000});
-        try{localStorage.setItem(webClientKey,clientId);}catch{}
-        refreshSheets();
-      }
-    }).requestAccessToken({prompt:'select_account'});
-  }catch(error){if(auth===sheets.auth)sheetMessage(error.message);}
+ if(event.target.id!=='omSheetConnect')return;
+ event.preventDefault();
+ const gateway=document.getElementById('omGatewayUrl').value.trim();
+ const key=document.getElementById('omViewerKey').value.trim();
+ if(!validGateway(gateway)||!/^[a-f0-9]{64}$/.test(key)){sheetMessage('Enter the deployed /exec URL and the 64-character viewer key.');return;}
+ resetSheets();sheets.gateway=gateway;renderView();sheetMessage('Connecting to OM AI Apps Script…');
+ const auth=sheets.auth;
+ try{
+  const result=await gatewayRequest(gateway,key,{action:'catalog'});
+  if(auth!==sheets.auth)return;
+  if(!Array.isArray(result.books)||!result.books.includes('monecloud')||result.books.some(k=>!Object.hasOwn(storesSheets,k)))throw Error('Gateway returned an unexpected source catalog.');
+  for(const [k,b] of Object.entries(storesSheets))b[1]=result.books.includes(k)?'configured':'';
+  Object.assign(sheets,{token:key,expires:Date.now()+8*3600000});
+  try{localStorage.setItem(gatewaySetting,gateway);}catch{}
+  if(!storesSheets[sheets.book][1])selectSheet('monecloud');
+  refreshSheets();
+ }catch(e){if(auth===sheets.auth){sheetMessage('Connection failed: '+e.message);}}
 });
 document.addEventListener('change',event=>{
   if(event.target.id==='omSheetBook'&&Object.hasOwn(storesSheets,event.target.value)){
@@ -1034,7 +993,6 @@ document.addEventListener('click',event=>{
   const command=event.target.closest('[data-sheet-command]')?.dataset.sheetCommand;
   if(!command)return;
   if(command==='disconnect'){
-    if(sheetsSignedIn())window.google?.accounts?.oauth2?.revoke(sheets.token,()=>{});
     resetSheets();
     renderView();
     return;
@@ -1048,11 +1006,11 @@ let lastSheetView;
 function updateSheetsForView(){
   if(lastSheetView===state.view)return;
   lastSheetView=state.view;
-  if(state.view==='sheets')loadSheetsIdentity().catch(()=>{});
   if(!sheetsSignedIn())return;
   if(state.view==='sheets')refreshSheets();
   if(state.view==='traffic')readTrafficSheets();
   if(demo&&state.view==='salesreview')readMcReview();
+  if(demo&&state.view==='intelligence')intelRead();
   if(demo&&workspaceSources[state.view])readWorkspaceSources(state.view);
 }
 setInterval(()=>{
@@ -1060,6 +1018,7 @@ setInterval(()=>{
   if(sheetsSignedIn()&&!document.hidden){
     if(state.view==='traffic')readTrafficSheets();
     if(demo&&state.view==='salesreview')readMcReview();
+    if(demo&&state.view==='intelligence')intelRead();
   if(demo&&workspaceSources[state.view])readWorkspaceSources(state.view);
   }
 },60000);
@@ -1068,11 +1027,12 @@ setInterval(()=>{
 const workspaceSources={
   overview:[['Store summary','master','Dashboard','A1:O30'],['Daily sales records','sales','Daily Records','A1:Q30'],['Latest traffic readings','traffic','Live Traffic','A1:B21']],
   insights:[['Daily sales records','sales','Daily Records','A1:Q100']],
-  purchases:[['Receiving and delivery costs','sales','Mercury Delivery Costs','A1:U100']],
-  fuel:[['Mercury sales summary','sales','Mercury Sales Summary','A1:AJ100']],
+  purchases:[['Open vendor actions','monecloud','vendor_open_actions','A1:D1000'],['Vendor purchase issues','monecloud','vendor_purchase_issues','A1:AD1000'],['Legacy receiving and delivery costs','sales','Mercury Delivery Costs','A1:U100']],
+  fuel:[['Nearby fuel prices and margins','monecloud','fuel_daily_nearby_prices','A1:AC1000'],['Fuel price updates','monecloud','fuel_price_updates','A1:AB1000'],['Fuel purchases and margins','monecloud','fuel_purchases_margins','A1:Z1000'],['Legacy Mercury sales summary','sales','Mercury Sales Summary','A1:AJ100']],
   lottery:[['Mercury sales summary','sales','Mercury Sales Summary','A1:AJ100']],
   reports:[['Daily sales records','sales','Daily Records','A1:Q100'],['Report coverage','sales','Mercury Report Coverage','A1:Q100']],
-  finance:[['Operating expenses','master','Support_Expenses','A1:U100']],
+  finance:[['Provisional reconciliation issues — historical snapshots','monecloud','reconciliation_issues','A1:I100'],['Operating expenses','master','Support_Expenses','A1:U100']],
+  alerts:[['Open vendor actions','monecloud','vendor_open_actions','A1:D1000']],
   control:[['Mercury tasks','master','Mercury_Tasks','A1:U100']],
   team:[['Mercury tasks','master','Mercury_Tasks','A1:U100']]
 };
@@ -1080,7 +1040,6 @@ const missingWorkspaceSources={
   radar:'Connect the store’s weather, road traffic, and news sources.',
   impact:'Connect operating measurements and external events before estimating their impact.',
   predict:'A dated sales series and a forecast service are needed.',
-  alerts:'Connect the source feeds and configure alert rules.',
   watch:'Connect a store event and incident feed.',
   wifi:'Connect the Backoffice network agent and device inventory.',
   pc:'Connect the Backoffice PC health agent.',
@@ -1092,7 +1051,8 @@ function workspaceSourceLink(view){
   return '<button class="btn btn-sm" data-sheet-module="'+esc(view)+'">Browse Google Sheets</button>';
 }
 function workspaceTables(view){
-  if(!sheetsSignedIn())return '<div class="panel">'+empty('Google sign-in required','Connect Google Sheets to see your store records here.')+workspaceSourceLink(view)+'</div>';
+  if(!sheetsSignedIn())return '<div class="panel">'+empty('OM AI access required','Connect Google Sheets to see your store records here.')+workspaceSourceLink(view)+'</div>';
+  if(!workspaceSources[view])return '<div class="panel">'+empty('Source mapping pending','No verified data source is configured for this module.')+'</div>';
   const current=workspaceResults.get(view);
   if(!current)return '<div class="panel"><p role="status">Reading Google Sheets…</p></div>';
   return workspaceSources[view].map(([label,book,tab,range],i)=>{
@@ -1101,12 +1061,37 @@ function workspaceTables(view){
     return '<div class="panel"><h3>'+esc(label)+'</h3><p class="small muted">'+esc(storesSheets[book][0])+' · '+esc(tab)+' · '+esc(range)+'</p>'+detail+'</div>';
   }).join('');
 }
+// OM AI V9A: live read-only intelligence; no credentials or business records embedded.
+let intelData=null,intelSeq=0;
+function intelReset(){intelSeq++;intelData=null;}
+const intelModeKey='om-ai-display-mode-v9';
+function intelSetMode(mode){if(!['auto','compact','desktop'].includes(mode))mode='auto';document.documentElement.dataset.omMode=mode;try{localStorage.setItem(intelModeKey,mode)}catch{};}
+try{intelSetMode(localStorage.getItem(intelModeKey)||'auto')}catch{intelSetMode('auto')}
+const intelPrice=v=>{if(typeof v==='number')return Number.isFinite(v)&&v>=0?v:null;let s=String(v??'').trim();if(!/^\$?\s*\d+(?:\.\d{1,4})?$/.test(s))return null;let n=Number(s.replace('$','').trim());return Number.isFinite(n)?n:null;};
+function intelDate(v){const m=/^(\d{1,2})\/(\d{1,2})\/(20\d{2})$/.exec(String(v??'').trim());if(!m)return null;const s=m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s?s:null;}
+function intelFuel(rows){const expected=['date','particulars','cost','nearby compay (lowest) name','price','nearby compay (highest) name','price','current price (cash)','current price (card)','current margin (cash)','current margin (card)'];const norm=x=>String(x??'').trim().toLowerCase().replace(/\s+/g,' ');const h=rows.findIndex(r=>expected.every((x,i)=>norm(r[i])===x));if(h<0)throw Error('Fuel source header differs; review mapping.');let date=null;const records=[];for(const r of rows.slice(h+1)){if(String(r[0]??'').trim())date=intelDate(r[0]);const grade=norm(r[1]);if(!date||!['regular','midgrade','premium','diesel'].includes(grade))continue;records.push({date,grade,cost:intelPrice(r[2]),lowName:String(r[3]??''),low:intelPrice(r[4]),highName:String(r[5]??''),high:intelPrice(r[6]),cash:intelPrice(r[7]),card:intelPrice(r[8])});}if(!records.length)throw Error('No dated fuel grades found.');const latest=records.map(r=>r.date).sort().at(-1);const data=records.filter(r=>r.date===latest);if(new Set(data.map(r=>r.grade)).size!==data.length)throw Error('Duplicate latest fuel grades; review source.');return {date:latest,data};}
+function intelVendors(rows){const expected=['delivery date','vendor name','issue','status'];const h=rows.findIndex(r=>expected.every((x,i)=>String(r[i]??'').trim().toLowerCase()===x));if(h<0)throw Error('Vendor open-action header differs.');return rows.slice(h+1).filter(r=>String(r[1]??'').trim()&&String(r[2]??'').trim()&&!['completed','no issue','resolved','closed'].includes(String(r[3]??'').trim().toLowerCase())).map(r=>r.slice(0,4));}
+function intelLine(rows){const w=640,h=170,px=28,py=18;const values=rows.map(r=>r.reported_total_cents/100);if(!values.length||values.some(x=>!Number.isFinite(x)))return '<p>No validated sales series.</p>';const min=Math.min(0,...values),max=Math.max(1,...values);const coords=values.map((v,i)=>[(px+i*(w-2*px)/Math.max(1,values.length-1)).toFixed(2),(h-py-(v-min)*(h-2*py)/(max-min)).toFixed(2)]);return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Daily reported sales trend" style="width:100%;height:auto"><path d="M'+px+' '+(h-py)+'H'+(w-px)+'" stroke="currentColor" opacity=".2"/><polyline points="'+coords.map(c=>c.join(',')).join(' ')+'" fill="none" stroke="#61a9ff" stroke-width="3" stroke-linejoin="round"/>'+coords.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3" fill="#61a9ff"><title>'+esc(rows[i].business_date+' '+fmtMoney(values[i]))+'</title></circle>').join('')+'</svg>';}
+const intelLinks=[['Sales review','salesreview','Daily and monthly source snapshots'],['Purchases','purchases','Vendor deliveries and audit records'],['Open actions','alerts','Pending vendor issues'],['Fuel','fuel','Price comparison and fuel margins'],['Lottery','lottery','MoneCloud sales; Elistars settlement pending'],['Cameras','cameras','Authorized private camera previews'],['Vehicle traffic','traffic','Calibrated counts and saved history'],['PC & network','pc','Store workstation health'],['Wi-Fi','wifi','Network device health'],['Radar','radar','Weather and external signals'],['Reports','reports','Management reporting'],['Connections','sheets','Apps Script data gateway']];
+function intelSources(){return '<div class="panel"><h3>Source readiness</h3>'+mcTable(['Source','Status','Action'],[['MoneCloud sales','Private staging; provisional','Open Sales Review'],['Vendor & fuel sheets','Live linked source values','Refresh through gateway'],['AAA national / Florida / Tampa','Permission or approved feed pending','Use source link'],['GasBuddy ZIP 33565','Provider access / permission pending','Exclude own station from comparisons'],['Elistars lottery','Authorized settlement access pending','Use current settlement week'],['Scanned UPC / purchase ledger','Item-level mapping and completeness pending','Read-only discovery required'],['Surveillance','Local PC integration; connection not established here','Use Cameras / Traffic']])+'<div class="om-intel-links"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://gasprices.aaa.com/?state=FL">AAA Florida</a><a class="btn" target="_blank" rel="noopener noreferrer" href="https://gasprices.aaa.com/">AAA National</a><a class="btn" target="_blank" rel="noopener noreferrer" href="https://www.gasbuddy.com/home">GasBuddy Find Gas</a><a class="btn" target="_blank" rel="noopener noreferrer" href="https://www.elistars.com/">Elistars</a></div></div>';}
+function renderIntel(){const d=intelData;const mode=document.documentElement.dataset.omMode||'auto';let out=section('OM AI Intelligence Center','Unified operations • Plant City • source-aware reporting','<div class="om-intel-links"><button class="btn" data-action="refresh">Refresh</button><button class="btn" data-nav="sheets">Data connection</button></div>')+'<div class="panel om-intel-mode"><strong>Display</strong>'+['auto','desktop','compact'].map(m=>'<button class="btn" data-intel-mode="'+m+'" aria-pressed="'+(mode===m)+'">'+({auto:'Auto',desktop:'PC',compact:'Mobile'})[m]+'</button>').join('')+'</div>';
+ if(!sheetsSignedIn())out+='<div class="panel">'+empty('Connect OM AI','Enter your Apps Script read gateway and viewer access code. No financial information is bundled with this page.')+'<button class="btn btn-primary" data-nav="sheets">Connect</button></div>';
+ else if(!d)out+='<div class="panel"><p role="status">Reading current authorized source records…</p></div>';
+ else {const s=d.sales, f=d.fuel, v=d.vendors;out+='<div class="panel"><p>Read at '+esc(d.readAt)+' · Source dates shown below. Provisional sales are not approved accounting totals.</p></div>';
+ if(s?.error)out+='<div class="panel">'+empty('Sales unavailable',s.error)+'</div>';else if(s){out+='<div class="kpis">'+kpi('$','Reported sales',mcMoney(s.reported),'Provisional '+esc(s.period))+kpi('$','Calculated sales',mcMoney(s.calculated),'Six source categories')+kpi('$','Unresolved variance',mcMoney(s.residual),'Not a cash shortage')+kpi('#','Open vendor actions',v?.error?'—':fmtInt(v?.length),'From source dashboard')+'</div><div class="panel"><h3>Daily sales trend</h3><p class="muted small">'+esc(s.daily[0].business_date)+' – '+esc(s.daily.at(-1).business_date)+'</p>'+intelLine(s.daily)+'<button class="btn" data-nav="salesreview">Review sales and exceptions</button></div>';}
+ if(f?.error)out+='<div class="panel">'+empty('Fuel data unavailable',f.error)+'</div>';else if(f){const money=x=>x==null?'—':'$'+x.toFixed(3);out+='<div class="panel"><h3>Fuel price comparison</h3><p class="muted small">Source sheet: '+esc(f.date)+' · Recorded competitor extrema, not a verified live GasBuddy feed. Own-store exclusion must be verified against station addresses before market automation.</p>'+mcTable(['Grade','Cost','Nearby low (recorded)','Nearby high (recorded)','Our cash','Our card','Cash margin/gal','Card margin/gal'],f.data.map(r=>[r.grade,money(r.cost),r.lowName+' '+money(r.low),r.highName+' '+money(r.high),money(r.cash),money(r.card),r.cash==null||r.cost==null?'—':(r.cash-r.cost).toFixed(3),r.card==null||r.cost==null?'—':(r.card-r.cost).toFixed(3)]))+'<button class="btn" data-nav="fuel">More fuel records</button></div>';}
+ if(v?.error)out+='<div class="panel">'+empty('Vendor actions unavailable',v.error)+'</div>';else if(v)out+='<div class="panel"><h3>Open vendor actions · '+v.length+'</h3>'+mcTable(['Delivery date','Vendor','Issue','Status'],v.slice(0,40))+(v.length>40?'<p>Showing first 40; open Alerts for remaining records.</p>':'')+'<button class="btn" data-nav="alerts">All open actions</button></div>';}
+ out+='<div class="om-intel-grid">'+intelLinks.map(([label,route,desc])=>'<button class="panel om-intel-tile" data-nav="'+route+'"><strong>'+esc(label)+'</strong><span>'+esc(desc)+'</span><span aria-hidden="true">↗</span></button>').join('')+'</div>'+intelSources();return out;}
+async function intelRead(){if(!sheetsSignedIn())return;const seq=++intelSeq,auth=sheets.auth,token=sheets.token;const current=()=>seq===intelSeq&&auth===sheets.auth&&sheetsSignedIn();async function source(tab,width){const m=await getSheet('monecloud','',{fields:'properties(title),sheets(properties(title,gridProperties(rowCount,columnCount)))'},token);const g=m.sheets?.find(x=>x.properties.title===tab)?.properties.gridProperties;if(!g||g.columnCount<width||g.rowCount>20000)throw Error('Missing source or source exceeds review limit.');const rows=[];for(let a=1;a<=g.rowCount;a+=1000){if(!current())throw Error('Connection changed');const part=await getSheetValues('monecloud',tab,'A'+a+':'+columnLabel(width)+Math.min(a+999,g.rowCount),token);rows.push(...part);if(part.length<Math.min(1000,g.rowCount-a+1)){/* later pages can contain records; continue */}}return rows;}const safe=async f=>{try{return await f()}catch(e){return {error:String(e.message||'Source unavailable')}}};const [s,f,v]=await Promise.all([safe(async()=>{await readMcReview();return mcReview||{error:'Sales source unavailable'};}),safe(async()=>intelFuel(await source('fuel_daily_nearby_prices',11))),safe(async()=>intelVendors(await source('vendor_open_actions',4)))]);if(!current())return;intelData={sales:s,fuel:f,vendors:v,readAt:new Date().toISOString()};if(state.view==='intelligence')renderView();}
+document.addEventListener('click',e=>{const mode=e.target.closest('[data-intel-mode]')?.dataset.intelMode;if(mode){intelSetMode(mode);if(state.view==='intelligence')renderView();}});
+
 function renderOperationsView(view){
+  if(view==='intelligence')return renderIntel();
   if(view==='salesreview')return renderMcReview();
   if(view==='radar')return renderLiveRadar();
   if(view==='cameras')return renderCameraFeeds();
   if(view==='settings')return section('Connections','Sources for this dashboard')+
-    '<div class="panel"><h3>Store records</h3><p>Google Sheets provides sales, operations, and traffic counts after sign-in.</p>'+workspaceSourceLink('settings')+'</div>'+
+    '<div class="panel"><h3>Store records</h3><p>Google Sheets provides sales, operations, and traffic counts after OM AI access is authorized.</p>'+workspaceSourceLink('settings')+'</div>'+
     '<div class="panel"><h3>Camera previews</h3><p>Open Cameras to connect to your private Tailscale Serve address.</p><button class="btn" data-nav="cameras">Open Cameras</button></div>';
   if(missingWorkspaceSources[view])return section(esc(titleMap[view]),'Source setup')+
     '<div class="panel">'+empty('Source needed',missingWorkspaceSources[view])+'</div>';
@@ -1130,6 +1115,7 @@ async function readWorkspaceSources(view){
   updateDashboardStatus();
 }
 function refreshPublicWorkspace(){
+  if(state.view==='intelligence'){if(sheetsSignedIn())intelRead();else location.hash='sheets';return;}
   if(state.view==='salesreview'){if(sheetsSignedIn())readMcReview();else location.hash='sheets';return;}
   if(state.view==='radar'){refreshLiveRadar();return;}
   if(state.view==='traffic'||state.view==='cameras'){
