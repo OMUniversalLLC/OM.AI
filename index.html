@@ -52,7 +52,7 @@
 </head><body><div id="app" class="loading-app">Loading dashboard</div><div id="toast-host" aria-live="polite"></div><script>window.OMAI_DEMO=true;window.OMAI_DEMO_DATA={"user": {"name": "Dashboard visitor", "role": "Viewer"}, "stores": [{"store_id": "DEMO", "name": "OM AI Workspace"}], "store": {"store_id": "DEMO", "name": "OM AI Workspace"}, "summary": {"series": [], "sales_days": 0}, "forecast": {"status": "insufficient", "points": [], "note": "Sales records are required."}, "integration": {"weather": "Not connected", "traffic": "Not connected", "news": "Not connected"}, "isDemo": true, "timestamp": "Demo only", "alerts": [], "impacts": [], "sales": [], "inventory": [], "vendors": [], "expenses": [], "operations": [], "compliance": [], "tasks": [], "incidents": [], "events": [], "signals": []};</script><script>
 (function () {
 'use strict';
-const NAV=[['overview','◈','Overview'],['workspace','▦','All modules'],['sheets','▦','Google Sheets'],['radar','◉','OM Radar'],['impact','⌘','OM Impact'],['insights','▥','OM Insights'],['predict','⌁','OM Predict'],['alerts','◇','OM Alerts'],['watch','◌','OM Watch'],['cameras','▣','OM Cameras'],['traffic','↔','Vehicle Traffic'],['wifi','⌁','OM WiFi'],['pc','▣','OM PC'],['orchestrator','✦','OM Orchestrator'],['control','☷','OM Control'],['finance','＄','OM Finance'],['fuel','⛽','Fuel Sources'],['purchases','▤','Purchases'],['lottery','◇','Lottery'],['reports','▥','Reports'],['team','☷','Team & Incidents'],['compliance','▣','Compliance'],['settings','⚙','Settings']];
+const NAV=[['overview','◈','Overview'],['workspace','▦','All modules'],['sheets','▦','Google Sheets'],['radar','◉','OM Radar'],['impact','⌘','OM Impact'],['salesreview','S','MoneCloud Sales Review'],['insights','▥','OM Insights'],['predict','⌁','OM Predict'],['alerts','◇','OM Alerts'],['watch','◌','OM Watch'],['cameras','▣','OM Cameras'],['traffic','↔','Vehicle Traffic'],['wifi','⌁','OM WiFi'],['pc','▣','OM PC'],['orchestrator','✦','OM Orchestrator'],['control','☷','OM Control'],['finance','＄','OM Finance'],['fuel','⛽','Fuel Sources'],['purchases','▤','Purchases'],['lottery','◇','Lottery'],['reports','▥','Reports'],['team','☷','Team & Incidents'],['compliance','▣','Compliance'],['settings','⚙','Settings']];
 const titleMap=Object.fromEntries(NAV.map(x=>[x[0],x[2]]));
 const demo=Boolean(window.OMAI_DEMO);
 function dashboardRoute(hash) {
@@ -723,14 +723,118 @@ addEventListener('hashchange',()=>{
 const storesSheets={
   traffic:['Vehicle Traffic','','Live Traffic'],
   sales:['Plant City Daily Sales','','Daily Records'],
-  master:['Operations Management Master','','Dashboard']
+  master:['Operations Management Master','','Dashboard'],
+  monecloud:['OM AI Private Operations Data','','daily_sales_staging']
 };
 const sheetModules={
+  salesreview:['monecloud','daily_sales_staging'],
   traffic:['traffic','Live Traffic'],history:['traffic','Daily History'],insights:['sales','Daily Records'],reports:['sales','Daily Records'],
   fuel:['sales','Mercury Sales Summary'],lottery:['sales','Mercury Sales Summary'],
   finance:['master','Support_Expenses'],control:['master','Mercury_Tasks'],
   team:['master','Mercury_Tasks'],purchases:['sales','Mercury Delivery Costs']
 };
+// Private MoneCloud review. Uses the existing in-memory Google OAuth token.
+let mcReview=null, mcRequest=0;
+const mcSchemas={
+ sync_runs:'run_id,observed_utc,source,status,rows_read,rows_staged,rows_rejected,message_code',
+ daily_sales_staging:'store_id,business_date,source_period,fuel_volume_gallons,fuel_sales_cents,grocery_sales_cents,lottery_sales_cents,lottery_payouts_cents,financial_services_cents,non_fuel_subtotal_cents,tax_collected_cents,reported_total_cents,calculated_total_cents,residual_cents,mop_ebt_cents,local_credits_cents,local_payments_cents,paid_in_out_cents,cash_drop_cents,atm_drop_cents,difference_cents,validation_status,scope_status,source_run_id,observed_utc',
+ monthly_sales_staging:'store_id,report_period,metric_group,metric,amount_cents,count,period_status,scope_status,source_run_id,observed_utc',
+ reconciliation_issues:'store_id,business_date,issue_code,reported_total_cents,calculated_total_cents,residual_cents,status,source_run_id,observed_utc'
+};
+function mcReset(){mcRequest++;mcReview=null;}
+function mcRecords(name,rows){
+ const fields=mcSchemas[name].split(',');
+ if(JSON.stringify(rows[0])!==JSON.stringify(fields))throw Error('Unexpected '+name+' header.');
+ return rows.slice(1).filter(r=>r.some(v=>v!==''&&v!=null)).map(r=>{
+  if(r.length>fields.length)throw Error('Unexpected row width.');
+  return Object.fromEntries(fields.map((f,i)=>[f,r[i]??'']));
+ });
+}
+function mcInt(x){if(!Number.isSafeInteger(x))throw Error('Invalid numeric cents or count.');return x;}
+function mcSum(rows,k){return mcInt(rows.reduce((a,r)=>mcInt(a+mcInt(r[k])),0));}
+function mcSnapshot(raw){
+ const runs=mcRecords('sync_runs',raw.sync_runs),ids=new Set();
+ for(const r of runs){if(!r.run_id||ids.has(r.run_id))throw Error('Invalid run registry.');ids.add(r.run_id);}
+ const completed=runs.filter(r=>r.source==='MONECLOUD_SALES'&&r.status==='QUARANTINE_COMPLETE');
+ if(!completed.length)throw Error('No completed sales snapshot found.');
+ if(completed.some(r=>!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(r.observed_utc)||!Number.isFinite(Date.parse(r.observed_utc))))throw Error('Invalid synchronization timestamp.');
+ completed.sort((a,b)=>b.observed_utc.localeCompare(a.observed_utc));
+ if(completed.length>1&&completed[0].observed_utc===completed[1].observed_utc)throw Error('Ambiguous latest snapshot.');
+ const run=completed[0],get=name=>mcRecords(name,raw[name]).filter(r=>r.source_run_id===run.run_id);
+ const daily=get('daily_sales_staging'),monthly=get('monthly_sales_staging'),issues=get('reconciliation_issues');
+ if(!daily.length||!monthly.length||mcInt(run.rows_read)!==daily.length+monthly.length||mcInt(run.rows_staged)!==run.rows_read||mcInt(run.rows_rejected)!==0)throw Error('Incomplete snapshot.');
+ const store=String(daily[0].store_id),period=daily[0].source_period;
+ if(!/^\d{6}$/.test(store)||!/^20\d{2}-(0[1-9]|1[0-2])$/.test(period))throw Error('Invalid store or period.');
+ const dates=new Set(),metrics=new Set(),exceptions=new Map();
+ for(const r of daily){
+  if(String(r.store_id)!==store||r.source_period!==period||r.scope_status!=='ACCOUNT_CONTEXT_ONLY_UNVERIFIED'||r.observed_utc!==run.observed_utc||!/^20\d{2}-\d{2}-\d{2}$/.test(r.business_date)||!r.business_date.startsWith(period+'-')||dates.has(r.business_date))throw Error('Conflicting daily data.');
+  dates.add(r.business_date);
+  const fields=['fuel_sales_cents','grocery_sales_cents','lottery_sales_cents','lottery_payouts_cents','financial_services_cents','tax_collected_cents'];
+  const base=mcInt(fields.reduce((n,k)=>mcInt(n+mcInt(r[k])),0));
+  if(base!==mcInt(r.calculated_total_cents)||mcInt(r.reported_total_cents)-base!==mcInt(r.residual_cents))throw Error('Daily arithmetic mismatch.');
+  const expected=r.residual_cents===0?'PROVISIONAL_ARITHMETIC_MATCH':'PROVISIONAL_TOTAL_DIFFERENCE';
+  if(r.validation_status!==expected)throw Error('Unexpected validation status.');
+  if(r.residual_cents!==0)exceptions.set(r.business_date,r);
+ }
+ for(const r of monthly){
+  const k=r.metric_group+'|'+r.metric;
+  if(String(r.store_id)!==store||r.report_period!==period||r.scope_status!=='ACCOUNT_CONTEXT_ONLY_UNVERIFIED'||r.observed_utc!==run.observed_utc||metrics.has(k))throw Error('Conflicting monthly data.');
+  metrics.add(k);mcInt(r.amount_cents);
+ }
+ for(const r of issues){const d=exceptions.get(r.business_date);
+  if(!d||String(r.store_id)!==store||r.observed_utc!==run.observed_utc||r.reported_total_cents!==d.reported_total_cents||r.calculated_total_cents!==d.calculated_total_cents||r.residual_cents!==d.residual_cents)throw Error('Conflicting reconciliation issue.');
+  exceptions.delete(r.business_date);
+ }
+ if(exceptions.size)throw Error('Incomplete reconciliation issues.');
+ const total=monthly.find(r=>r.metric_group==='sales'&&r.metric==='reported total');
+ if(!total)throw Error('Missing monthly total.');
+ daily.sort((a,b)=>a.business_date.localeCompare(b.business_date));
+ issues.sort((a,b)=>a.business_date.localeCompare(b.business_date));
+ return {run,store,period,daily,monthly,issues,reported:mcSum(daily,'reported_total_cents'),calculated:mcSum(daily,'calculated_total_cents'),residual:mcSum(daily,'residual_cents'),monthlyTotal:total.amount_cents};
+}
+const mcMoney=n=>fmtMoney(n/100);
+function mcTable(headers,rows){return '<div class="table-wrap"><table class="table"><thead><tr>'+headers.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+function renderMcReview(){
+ const intro=section('MoneCloud sales review','Private completed snapshots. Provisional only; not approved for production accounting.');
+ const button='<button class="btn" data-sheet-module="salesreview">Google Sheets connection</button>';
+ if(!sheetsSignedIn()||!storesSheets.monecloud[1])return intro+'<div class="panel">'+empty('Private access required','Configure the MoneCloud workbook and connect your authorized Google account.')+button+'</div>';
+ const s=mcReview;
+ if(!s||s.error)return intro+'<div class="panel"><p role="status">'+esc(s?.error||'Reading latest completed snapshot...')+'</p>'+button+' <button class="btn" data-action="refresh">Refresh</button></div>';
+ const match=s.monthlyTotal===s.calculated?'Matches calculated daily categories':'Does not match calculated daily categories';
+ return intro+'<div class="panel"><strong>PROVISIONAL - store and report-period scope not independently verified.</strong><p>Configured store '+esc(s.store)+' | Source filter '+esc(s.period)+' | '+esc(s.run.observed_utc)+' | Run '+esc(s.run.run_id)+'</p><p>'+esc(s.daily[0].business_date)+' to '+esc(s.daily.at(-1).business_date)+' | '+s.daily.length+' dated rows | '+s.issues.length+' exceptions</p>'+button+'</div>'+
+ '<div class="kpis">'+kpi('$','Reported daily totals',mcMoney(s.reported),'Source totals')+kpi('$','Calculated categories',mcMoney(s.calculated),'Six categories')+kpi('$','Monthly reported total',mcMoney(s.monthlyTotal),match)+kpi('$','Daily residual',mcMoney(s.residual),'Not a cash shortage')+'</div>'+
+ '<div class="panel"><h3>Daily sales</h3>'+mcTable(['Date','Fuel','Grocery','Lottery','Payouts','Financial','Tax','Reported','Calculated','Residual'],s.daily.map(r=>[r.business_date,...['fuel_sales_cents','grocery_sales_cents','lottery_sales_cents','lottery_payouts_cents','financial_services_cents','tax_collected_cents','reported_total_cents','calculated_total_cents','residual_cents'].map(k=>mcMoney(r[k]))]))+'</div>'+
+ '<div class="panel"><h3>Reconciliation exceptions</h3>'+mcTable(['Date','Reported','Calculated','Residual'],s.issues.map(r=>[r.business_date,mcMoney(r.reported_total_cents),mcMoney(r.calculated_total_cents),mcMoney(r.residual_cents)]))+'</div>'+
+ '<div class="panel"><h3>Monthly source metrics</h3>'+mcTable(['Group','Metric','Amount','Count'],s.monthly.map(r=>[r.metric_group,r.metric,mcMoney(r.amount_cents),r.count]))+'</div>';
+}
+async function readMcReview(){
+ if(!sheetsSignedIn()||!storesSheets.monecloud[1])return;
+ const request=++mcRequest,{auth,token}=sheets,book=storesSheets.monecloud[1];
+ const current=()=>request===mcRequest&&auth===sheets.auth&&sheetsSignedIn()&&book===storesSheets.monecloud[1];
+ try{
+  const meta=await getSheet('monecloud','',{fields:'properties(title),sheets(properties(title,gridProperties(rowCount,columnCount)))'},token);
+  if(!current())return;
+  if(meta.properties?.title!=='OM AI Private Operations Data')throw Error('Unexpected workbook title.');
+  const raw={};
+  for(const name of Object.keys(mcSchemas)){
+   const grid=meta.sheets.find(x=>x.properties.title===name)?.properties.gridProperties;
+   const width=mcSchemas[name].split(',').length;
+   if(!grid||grid.columnCount<width||grid.rowCount>20000)throw Error('Missing tab or review limit exceeded.');
+   raw[name]=[];
+   for(let first=1;first<=grid.rowCount;first+=1000){
+    if(!current())return;
+    const range="'"+name+"'!A"+first+':'+columnLabel(width)+Math.min(first+999,grid.rowCount);
+    const v=await getSheet('monecloud','/values/'+encodeURIComponent(range),{valueRenderOption:'UNFORMATTED_VALUE'},token);
+    if(!current())return;
+    raw[name].push(...(v.values||[]));
+   }
+  }
+  const snapshot=mcSnapshot(raw);
+  if(!current())return;mcReview=snapshot;
+ }catch(e){if(!current())return;mcReview={error:'Private review unavailable: '+e.message};}
+ if(state.view==='salesreview')renderView();
+}
+
 const readScope='https://www.googleapis.com/auth/spreadsheets.readonly';
 const workbookSettingsKey='om-universal.om-ai.sheets-workbooks';
 function readWorkbookID(value){
@@ -837,6 +941,7 @@ async function refreshSheets(){
   if(state.view==='sheets')renderView();
 }
 function resetSheets(){
+  mcReset();
   Object.assign(sheets,{token:'',expires:0,auth:sheets.auth+1,request:sheets.request+1,tabs:[],rows:[],page:0,message:'',traffic:null});
   workspaceResults.clear();
 }
@@ -947,13 +1052,15 @@ function updateSheetsForView(){
   if(!sheetsSignedIn())return;
   if(state.view==='sheets')refreshSheets();
   if(state.view==='traffic')readTrafficSheets();
+  if(demo&&state.view==='salesreview')readMcReview();
   if(demo&&workspaceSources[state.view])readWorkspaceSources(state.view);
 }
 setInterval(()=>{
   if(sheets.token&&!sheetsSignedIn()){resetSheets();renderView();}
   if(sheetsSignedIn()&&!document.hidden){
     if(state.view==='traffic')readTrafficSheets();
-    if(demo&&workspaceSources[state.view])readWorkspaceSources(state.view);
+    if(demo&&state.view==='salesreview')readMcReview();
+  if(demo&&workspaceSources[state.view])readWorkspaceSources(state.view);
   }
 },60000);
 
@@ -995,6 +1102,7 @@ function workspaceTables(view){
   }).join('');
 }
 function renderOperationsView(view){
+  if(view==='salesreview')return renderMcReview();
   if(view==='radar')return renderLiveRadar();
   if(view==='cameras')return renderCameraFeeds();
   if(view==='settings')return section('Connections','Sources for this dashboard')+
@@ -1022,6 +1130,7 @@ async function readWorkspaceSources(view){
   updateDashboardStatus();
 }
 function refreshPublicWorkspace(){
+  if(state.view==='salesreview'){if(sheetsSignedIn())readMcReview();else location.hash='sheets';return;}
   if(state.view==='radar'){refreshLiveRadar();return;}
   if(state.view==='traffic'||state.view==='cameras'){
     if(liveCameraOrigin)refreshCameraFeeds();
