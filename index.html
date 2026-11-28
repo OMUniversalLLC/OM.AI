@@ -59,7 +59,7 @@ body{background:radial-gradient(ellipse at 10% 0%,#c9defa 0,transparent 44%),rad
 </style></head><body><div id="app" class="loading-app">Loading dashboard</div><div id="toast-host" aria-live="polite"></div><script>window.OMAI_DEMO=true;window.OMAI_DEMO_DATA={"user": {"name": "Dashboard visitor", "role": "Viewer"}, "stores": [{"store_id": "DEMO", "name": "OM AI Workspace"}], "store": {"store_id": "DEMO", "name": "OM AI Workspace"}, "summary": {"series": [], "sales_days": 0}, "forecast": {"status": "insufficient", "points": [], "note": "Sales records are required."}, "integration": {"weather": "Not connected", "traffic": "Not connected", "news": "Not connected"}, "isDemo": true, "timestamp": "Demo only", "alerts": [], "impacts": [], "sales": [], "inventory": [], "vendors": [], "expenses": [], "operations": [], "compliance": [], "tasks": [], "incidents": [], "events": [], "signals": []};</script><script>
 (function () {
 'use strict';
-const NAV=[['overview','◈','Overview'],['workspace','▦','All modules'],['sheets','▦','Google Sheets'],['radar','◉','OM Radar'],['impact','⌘','OM Impact'],['intelligence','✦','Intelligence Center'],['salesreview','S','MoneCloud Sales Review'],['insights','▥','OM Insights'],['predict','⌁','OM Predict'],['alerts','◇','OM Alerts'],['watch','◌','OM Watch'],['cameras','▣','OM Cameras'],['traffic','↔','Vehicle Traffic'],['wifi','⌁','OM WiFi'],['pc','▣','OM PC'],['orchestrator','✦','OM Orchestrator'],['control','☷','OM Control'],['finance','＄','OM Finance'],['fuel','⛽','Fuel Sources'],['purchases','▤','Purchases'],['lottery','◇','Lottery'],['reports','▥','Reports'],['team','☷','Team & Incidents'],['compliance','▣','Compliance'],['settings','⚙','Settings']];
+const NAV=[['overview','◈','Overview'],['workspace','▦','All modules'],['localops','◉','Private Operations'],['sheets','▦','Google Sheets'],['radar','◉','OM Radar'],['impact','⌘','OM Impact'],['intelligence','✦','Intelligence Center'],['salesreview','S','MoneCloud Sales Review'],['insights','▥','OM Insights'],['predict','⌁','OM Predict'],['alerts','◇','OM Alerts'],['watch','◌','OM Watch'],['cameras','▣','OM Cameras'],['traffic','↔','Vehicle Traffic'],['wifi','⌁','OM WiFi'],['pc','▣','OM PC'],['orchestrator','✦','OM Orchestrator'],['control','☷','OM Control'],['finance','＄','OM Finance'],['fuel','⛽','Fuel Sources'],['purchases','▤','Purchases'],['lottery','◇','Lottery'],['reports','▥','Reports'],['team','☷','Team & Incidents'],['compliance','▣','Compliance'],['settings','⚙','Settings']];
 const titleMap=Object.fromEntries(NAV.map(x=>[x[0],x[2]]));
 const demo=Boolean(window.OMAI_DEMO);
 function dashboardRoute(hash) {
@@ -107,6 +107,7 @@ function renderView(){
   const view=state.view;
   node.innerHTML=demo&&!['sheets','traffic','workspace'].includes(view)?renderOperationsView(view):views[view]();
   updateSheetsForView();
+  if(document.getElementById('omLocalTelemetry'))omLocalRefresh();
   if(demo)refreshRadarIfDue();
   updateDashboardStatus();
   if((state.view==='traffic'||state.view==='cameras')&&liveCameraOrigin)startCameraPreviews();
@@ -380,10 +381,11 @@ function trafficScorecard(status) {
       ${i===2&&status?.door_counting===false?'<p class="small muted">Doorway crossing count was disabled at capture.</p>':''}</article>`;
   }).join('');
 }
+const omLocal=window.__OMAI_LOCAL__===true;
 const liveCameraFeeds=[['road','Side View'],['fuel','Fuel Pumps'],['door','Front Door Outside']];
 const cameraOriginKey='om-universal.om-ai.camera-origin';
 const cameraLinkOrigin=dashboardRoute(location.hash).camera;
-let liveCameraOrigin=cameraLinkOrigin||readCameraOrigin(), liveCameraTimer;
+let liveCameraOrigin=omLocal?location.origin:(cameraLinkOrigin||readCameraOrigin()), liveCameraTimer;
 if(cameraLinkOrigin)rememberCameraOrigin(cameraLinkOrigin);
 function validCameraOrigin(input) {
   if(!input)return '';
@@ -423,8 +425,8 @@ function isCameraOrigin(url) {
     !url.username && !url.password && !url.search && !url.hash && !url.port && url.pathname==='/';
 }
 function renderCameraFeeds() {
-  return section('Live cameras','Private Tailscale connection') +
-    `<div class="panel"><form class="camera-live-form" id="cameraLiveForm">
+  return section('Live cameras','Private Tailscale connection') + '<div class="panel">'+omPrivateLink()+'<p class="small muted">Three existing monitor feeds; other cameras require verified on-site configuration.</p></div>' +
+    `<div class="panel"><form class="camera-live-form" id="cameraLiveForm" ${omLocal?'hidden':''}>
       <label for="cameraOrigin">Camera HTTPS address</label>
       <input id="cameraOrigin" type="url" placeholder="https://device.tailnet.ts.net" value="${esc(liveCameraOrigin)}" required>
       <button class="btn btn-primary" type="submit">Connect cameras</button>
@@ -853,8 +855,8 @@ const makeRows=rows=>rows.length?'<div class="table-wrap"><table class="table"><
   '<p class="small muted">No rows in this range.</p>';
 function renderSheetIntegration(){
  const signedIn=sheetsSignedIn();
- return section('OM AI Data Connection','Read-only Apps Script gateway. No Google OAuth client or OM AI access required in the website.')+
- '<div class="panel"><form id="omSheetConnect" class="camera-live-form"><label for="omGatewayUrl">Apps Script deployment URL</label><input id="omGatewayUrl" type="url" required value="'+esc(sheets.gateway)+'" placeholder="https://script.google.com/macros/s/.../exec">'+
+ return section('OM AI Data Connection','Read-only Apps Script gateway. No Google OAuth client required.')+'<div class="panel">'+(omLocal?'<button class="btn" data-om-local-reconnect>Reconnect private gateway</button><p>Credentials are configured on the store PC, not in this browser.</p>':omPrivateLink())+'</div>'+
+ '<div class="panel" '+(omLocal?'hidden':'')+'><form id="omSheetConnect" class="camera-live-form"><label for="omGatewayUrl">Apps Script deployment URL</label><input id="omGatewayUrl" type="url" required value="'+esc(sheets.gateway)+'" placeholder="https://script.google.com/macros/s/.../exec">'+
  '<label for="omViewerKey">OM AI viewer access code</label><input id="omViewerKey" type="password" required minlength="64" maxlength="64" autocomplete="off" placeholder="64-character viewer key">'+
  '<button class="btn btn-primary" type="submit">'+(signedIn?'Reconnect':'Connect OM AI')+'</button>'+(signedIn?'<button type="button" class="btn" data-sheet-command="disconnect">Disconnect</button>':'')+
  '</form><p class="small muted">The owner configures workbook IDs in Apps Script only. The viewer code is not saved in browser storage. Do not use the automation signing key here.</p><p role="status" id="omSheetMessage">'+esc(sheets.message||(signedIn?'OM AI access authorized.':'OM AI access code required.'))+'</p></div>'+
@@ -868,6 +870,8 @@ function sheetMessage(message){
   updateDashboardStatus();
 }
 async function gatewayRequest(url,key,request){
+ if(omLocal){const r=await fetch('/api/omai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request),cache:'no-store',signal:AbortSignal.timeout(45000)});if(!r.ok)throw Error('Private gateway unavailable');const d=await r.json();if(d?.ok!==true)throw Error('Private gateway rejected request');return d;}
+
  if(!validGateway(url)||!(/^[a-f0-9]{64}$/.test(key||'')))throw Error('Invalid gateway configuration or access code.');
  // Simple HTTPS POST avoids the custom-header preflight; never put the key in a URL.
  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...request,key}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(45000)});
@@ -1030,7 +1034,7 @@ const workspaceSources={
   purchases:[['Open vendor actions','monecloud','vendor_open_actions','A1:D1000'],['Vendor purchase issues','monecloud','vendor_purchase_issues','A1:AD1000'],['Legacy receiving and delivery costs','sales','Mercury Delivery Costs','A1:U100']],
   fuel:[['Nearby fuel prices and margins','monecloud','fuel_daily_nearby_prices','A1:AC1000'],['Fuel price updates','monecloud','fuel_price_updates','A1:AB1000'],['Fuel purchases and margins','monecloud','fuel_purchases_margins','A1:Z1000'],['Legacy Mercury sales summary','sales','Mercury Sales Summary','A1:AJ100']],
   lottery:[['Mercury sales summary','sales','Mercury Sales Summary','A1:AJ100']],
-  reports:[['Daily sales records','sales','Daily Records','A1:Q100'],['Report coverage','sales','Mercury Report Coverage','A1:Q100']],
+  reports:[['Sync runs — source evidence','monecloud','sync_runs','A1:H1000'],['Report source registry','monecloud','source_registry','A1:H1000'],['Daily sales records','sales','Daily Records','A1:Q100'],['Report coverage','sales','Mercury Report Coverage','A1:Q100']],
   finance:[['Provisional reconciliation issues — historical snapshots','monecloud','reconciliation_issues','A1:I100'],['Operating expenses','master','Support_Expenses','A1:U100']],
   alerts:[['Open vendor actions','monecloud','vendor_open_actions','A1:D1000']],
   control:[['Mercury tasks','master','Mercury_Tasks','A1:U100']],
@@ -1085,7 +1089,25 @@ function renderIntel(){const d=intelData;const mode=document.documentElement.dat
 async function intelRead(){if(!sheetsSignedIn())return;const seq=++intelSeq,auth=sheets.auth,token=sheets.token;const current=()=>seq===intelSeq&&auth===sheets.auth&&sheetsSignedIn();async function source(tab,width){const m=await getSheet('monecloud','',{fields:'properties(title),sheets(properties(title,gridProperties(rowCount,columnCount)))'},token);const g=m.sheets?.find(x=>x.properties.title===tab)?.properties.gridProperties;if(!g||g.columnCount<width||g.rowCount>20000)throw Error('Missing source or source exceeds review limit.');const rows=[];for(let a=1;a<=g.rowCount;a+=1000){if(!current())throw Error('Connection changed');const part=await getSheetValues('monecloud',tab,'A'+a+':'+columnLabel(width)+Math.min(a+999,g.rowCount),token);rows.push(...part);if(part.length<Math.min(1000,g.rowCount-a+1)){/* later pages can contain records; continue */}}return rows;}const safe=async f=>{try{return await f()}catch(e){return {error:String(e.message||'Source unavailable')}}};const [s,f,v]=await Promise.all([safe(async()=>{await readMcReview();return mcReview||{error:'Sales source unavailable'};}),safe(async()=>intelFuel(await source('fuel_daily_nearby_prices',11))),safe(async()=>intelVendors(await source('vendor_open_actions',4)))]);if(!current())return;intelData={sales:s,fuel:f,vendors:v,readAt:new Date().toISOString()};if(state.view==='intelligence')renderView();}
 document.addEventListener('click',e=>{const mode=e.target.closest('[data-intel-mode]')?.dataset.intelMode;if(mode){intelSetMode(mode);if(state.view==='intelligence')renderView();}});
 
+// V11: public entry point; actual data is served only by the private local bridge.
+const omPrivateOriginKey='om-ai.private-console-origin.v11';
+function omPrivateOrigin(x){try{const u=new URL(x);return u.protocol==='https:'&&u.hostname.endsWith('.ts.net')&&(!u.port||u.port==='8443')&&!u.username&&!u.password&&u.pathname==='/'&&!u.search&&!u.hash?u.origin:'';}catch{return '';}}
+function omSavedOrigin(){try{return omPrivateOrigin(localStorage.getItem(omPrivateOriginKey));}catch{return '';}}
+function omPrivateLink(){if(omLocal)return '<button class="btn btn-primary" data-nav="localops">Open private operations</button>';const origin=omSavedOrigin();return origin?'<a class="btn btn-primary" href="'+esc(origin)+'/#localops" rel="noopener noreferrer">Open private operations</a>':'<button class="btn" data-nav="localops">Configure private operations</button>';}
+function omLocalView(view='localops'){
+ if(!omLocal)return section('Private Operations','Store PC and authorized Tailscale access')+'<div class="panel"><p>Connect the full private OM AI dashboard on your store PC. Video, local telemetry and gateway credentials are never uploaded to GitHub.</p><form id="omLocalLinkForm" class="camera-live-form"><label for="omLocalOrigin">Private Tailscale HTTPS origin (443 or 8443)</label><input id="omLocalOrigin" type="url" placeholder="https://device.tailnet.ts.net:8443" value="'+esc(omSavedOrigin())+'" required><button class="btn btn-primary">Save private address</button></form><p id="omLocalLinkStatus" role="status"></p>'+omPrivateLink()+' <a class="btn" href="http://127.0.0.1:8788/#localops" rel="noopener noreferrer">On the store PC</a></div><div class="panel"><h3>Integration coverage</h3><p>Three existing vehicle-monitor previews; separate surveillance event and heartbeat collector; PC and network reports; central data via read-only gateway. A missing service is not a zero count.</p></div>';
+ return section(view==='localops'?'Private Operations':esc(titleMap[view]),'Local store telemetry Â· read-only')+'<div class="panel"><p>Data from the existing on-site agents. Missing or stale records are shown separately from live counts.</p><button class="btn" data-nav="cameras">Live camera previews</button> <button class="btn" data-nav="traffic">Vehicle traffic</button> <button class="btn" data-nav="intelligence">Business intelligence</button></div><div id="omLocalTelemetry" data-module="'+esc(view)+'"><p>Reading local servicesâ€¦</p></div>';
+}
+document.addEventListener('submit',e=>{if(e.target.id!=='omLocalLinkForm')return;e.preventDefault();const v=omPrivateOrigin(document.getElementById('omLocalOrigin').value);if(!v){document.getElementById('omLocalLinkStatus').textContent='Enter a valid private HTTPS .ts.net origin.';return;}try{localStorage.setItem(omPrivateOriginKey,v);renderView();}catch{document.getElementById('omLocalLinkStatus').textContent='Browser storage unavailable.';}});
+let omLocalReq=0;
+function omPairs(o){return Object.entries(o||{}).filter(([,v])=>v===null||['string','number','boolean'].includes(typeof v)).map(([k,v])=>[k.replaceAll('_',' '),v===null?'Not measured':String(v)]);}
+function omLocalPanel(label,s,rows){return '<div class="panel"><h3>'+esc(label)+'</h3><p class="small muted">'+esc(s?.status||'Unavailable')+(s?.observed_at?' Â· '+esc(s.observed_at):'')+'</p>'+(rows?.length?mcTable(['Metric','Value'],rows):'<p>No verified records to display.</p>')+'</div>';}
+async function omLocalRefresh(){const node=document.getElementById('omLocalTelemetry');if(!omLocal||!node||document.hidden)return;const req=++omLocalReq;try{const res=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('Local services unavailable');const d=await res.json();if(req!==omLocalReq||node!==document.getElementById('omLocalTelemetry'))return;const filter=({pc:['pc'],wifi:['network'],watch:['surveillance','traffic'],orchestrator:['pc','network','surveillance','traffic']})[node.dataset.module]||['traffic','surveillance','pc','network'];let out='<div class="om-intel-grid">';for(const [key,label] of [['traffic','Vehicle traffic'],['surveillance','Camera health'],['pc','PC resources'],['network','Network health']]){if(!filter.includes(key))continue;const s=d[key];out+=omLocalPanel(label,s,omPairs(s?.metrics));}out+='</div>';for(const [key,label] of [['surveillance','Camera heartbeat details'],['network','Network camera checks']]){if(!filter.includes(key))continue;const s=d[key];if(Array.isArray(s?.cameras)&&s.cameras.length)out+='<div class="panel"><h3>'+esc(label)+'</h3>'+mcTable(['Camera','Status','Last seen'],s.cameras.map(c=>[c.camera_id||'',c.status||'Unknown',c.last_seen||c.checked_at||'']))+'</div>';}node.innerHTML=out;}catch{if(req===omLocalReq&&node===document.getElementById('omLocalTelemetry'))node.textContent='Private local services unavailable. Verify the bridge and store agents.';}}
+async function omLocalConnect(){if(!omLocal)return;try{const result=await gatewayRequest('','local-bridge',{action:'catalog'});if(!Array.isArray(result.books)||!result.books.includes('monecloud')||result.books.some(k=>!Object.hasOwn(storesSheets,k)))throw Error('Unexpected source catalog');for(const [k,b] of Object.entries(storesSheets))b[1]=result.books.includes(k)?'configured':'';Object.assign(sheets,{token:'local-bridge',expires:Number.MAX_SAFE_INTEGER,message:'Private local gateway connected.'});if(!storesSheets[sheets.book][1])selectSheet('monecloud');lastSheetView=undefined;renderView();}catch{sheetMessage('Private gateway unavailable. Check the local configuration and existing Apps Script deployment.');}}
+setInterval(omLocalRefresh,10000);
+
 function renderOperationsView(view){
+  if(['localops','pc','wifi','watch','orchestrator'].includes(view))return omLocalView(view);
   if(view==='intelligence')return renderIntel();
   if(view==='salesreview')return renderMcReview();
   if(view==='radar')return renderLiveRadar();
@@ -1099,7 +1121,7 @@ function renderOperationsView(view){
   const note=({fuel:'The source is the store’s recorded fuel figures. A live street-price feed needs its own source.',
     control:'Tasks are read-only here. Current inventory requires a stock-on-hand source.',
     team:'Task rows are available below. An incident register still needs a separate source.'})[view];
-  return section(view==='overview'?'Store operations overview':esc(titleMap[view]),subtitle,sheetsSignedIn()?workspaceSourceLink(view):'')+
+  return section(view==='overview'?'Store operations overview':esc(titleMap[view]),subtitle,sheetsSignedIn()?workspaceSourceLink(view):'')+(view==='overview'?'<div class="panel">'+omPrivateLink()+'</div>':'')+
     '<div id="workspaceLiveRecords" data-record-view="'+esc(view)+'">'+workspaceTables(view)+'</div>'+
     (note?'<p class="small muted">'+esc(note)+'</p>':'');
 }
@@ -1107,7 +1129,7 @@ async function readWorkspaceSources(view){
   if(!sheetsSignedIn()||!workspaceSources[view])return;
   const {auth,token}=sheets, request=(workspaceRequests.get(view)??0)+1;
   workspaceRequests.set(view,request);
-  const results=await Promise.allSettled(workspaceSources[view].map(([,book,tab,range])=>getSheetValues(book,tab,range,token)));
+  const results=await Promise.allSettled(workspaceSources[view].map(([,book,tab,range])=>storesSheets[book]?.[1]?getSheetValues(book,tab,range,token):Promise.reject(Error('Optional source not configured.'))));
   if(auth!==sheets.auth||workspaceRequests.get(view)!==request||!sheetsSignedIn())return;
   workspaceResults.set(view,{results});
   const panel=document.getElementById('workspaceLiveRecords');
@@ -1115,6 +1137,7 @@ async function readWorkspaceSources(view){
   updateDashboardStatus();
 }
 function refreshPublicWorkspace(){
+  if(['localops','pc','wifi','watch','orchestrator'].includes(state.view)){omLocalRefresh();return;}
   if(state.view==='intelligence'){if(sheetsSignedIn())intelRead();else location.hash='sheets';return;}
   if(state.view==='salesreview'){if(sheetsSignedIn())readMcReview();else location.hash='sheets';return;}
   if(state.view==='radar'){refreshLiveRadar();return;}
@@ -1301,7 +1324,8 @@ function refreshRadarIfDue(){
 document.addEventListener('visibilitychange',refreshRadarIfDue);
 setInterval(refreshRadarIfDue,60000);
 
-load(null);
+document.addEventListener('click',e=>{if(e.target.closest('[data-om-local-reconnect]'))omLocalConnect();});
+load(null).then(()=>{if(omLocal)omLocalConnect();});
 })();
 </script>
 </body></html>
