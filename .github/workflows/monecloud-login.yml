@@ -1,4 +1,4 @@
-name: OM AI MoneCloud Puzzle Discovery
+name: OM AI MoneCloud Puzzle Navigation V2
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - 'automation-foundation/monecloud_deep_mapper.py'
       - 'automation-foundation/monecloud_inventory_v2.py'
       - 'automation-foundation/monecloud_puzzle.py'
+      - 'automation-foundation/monecloud_puzzle_navigation.py'
   workflow_dispatch:
 
 permissions:
@@ -53,6 +54,9 @@ jobs:
 
       - name: Test inventory extractor with synthetic data
         run: python automation-foundation/monecloud_inventory_v2.py
+
+      - name: Test puzzle navigation with synthetic data
+        run: python automation-foundation/monecloud_puzzle_navigation.py
 
       - name: Verify MoneCloud login
 

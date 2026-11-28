@@ -6,6 +6,7 @@ import time
 from urllib.parse import urlsplit
 
 from monecloud_inventory_v2 import SCAN, STORE_CONTEXT
+from monecloud_puzzle_navigation import open_menu
 
 HOST = "monecloud.aboveo.com"
 HOME = "https://" + HOST + "/user/puzzleMainPage"
@@ -58,64 +59,6 @@ def exact_pattern(label):
     )
 
 
-def candidates(context, label):
-    found = []
-
-    for frame in frames(context):
-        locator = frame.get_by_text(
-            exact_pattern(label)
-        )
-
-        for item in locator.all():
-            if item.is_visible():
-                found.append(item)
-
-        if not locator.count():
-            locator = frame.get_by_role(
-                "link",
-                name=exact_pattern(label),
-            )
-
-            for item in locator.all():
-                if item.is_visible():
-                    found.append(item)
-
-    return found
-
-
-def open_menu(context, label, timeout=15):
-
-    if label not in ALLOWED_NAVIGATION:
-        raise RuntimeError("Navigation not approved")
-
-    deadline = time.monotonic() + timeout
-
-    while time.monotonic() < deadline:
-
-        found = candidates(context, label)
-
-        if len(found) > 1:
-            print("Ambiguous navigation:", label)
-            return False
-
-        if len(found) == 1:
-
-            try:
-                found[0].click(timeout=5000)
-
-                print("Navigation opened:", label)
-                return True
-
-            except Exception:
-                print("Navigation click failed:", label)
-                return False
-
-        time.sleep(0.5)
-
-    print("Navigation not identified:", label)
-    return False
-
-
 def account_context(frame, store):
 
     return frame.evaluate(
@@ -155,9 +98,7 @@ def inspect_report(context, label, tabs):
         for frame in frames(context):
 
             count = sum(
-                frame.get_by_text(
-                    exact_pattern(tab)
-                ).count() > 0
+                any(x.is_visible() for x in frame.get_by_text(exact_pattern(tab)).all())
                 for tab in tabs
             )
 
@@ -178,9 +119,7 @@ def inspect_report(context, label, tabs):
         return False
 
     for tab in tabs:
-        detected = best.get_by_text(
-            exact_pattern(tab)
-        ).count() > 0
+        detected = any(x.is_visible() for x in best.get_by_text(exact_pattern(tab)).all())
 
         print(
             "Tab", tab,
@@ -222,11 +161,19 @@ def inspect_report(context, label, tabs):
         ).count(),
     )
 
+    if not result["tables"] or not result["visibleRows"]:
+        print("Report structure: UNVERIFIED - no visible table rows")
+        return False
     print("Report structure: VERIFIED")
     return True
 
 
-def reset_dashboard(page):
+def reset_dashboard(page, baseline):
+    for tab in page.context.pages:
+        if tab not in baseline and not tab.is_closed() and trusted(tab.url):
+            tab.close()
+    if page.is_closed():
+        raise RuntimeError("Original dashboard tab closed")
 
     response = page.goto(
         HOME,
@@ -314,9 +261,10 @@ def inspect_inventory_panel(context, store):
 
 def puzzle_discovery(page):
 
-    print("PHASE 6E PUZZLE DISCOVERY STARTED")
+    print("PHASE 6F PUZZLE DISCOVERY STARTED")
 
     context = page.context
+    baseline = list(context.pages)
 
     store = os.environ.get(
         "MONECLOUD_STORE_ID", ""
@@ -341,7 +289,7 @@ def puzzle_discovery(page):
             context, "Store Sales", SALES_TABS
         )
 
-    reset_dashboard(page)
+    reset_dashboard(page, baseline)
 
     # GROCERY PURCHASES
 
@@ -357,7 +305,7 @@ def puzzle_discovery(page):
                 PURCHASE_TABS,
             )
 
-    reset_dashboard(page)
+    reset_dashboard(page, baseline)
 
     # INVENTORY THROUGH PUZZLE MENU
 
@@ -375,7 +323,7 @@ def puzzle_discovery(page):
             )
 
     print("================================")
-    print("PHASE 6E FINAL RESULTS")
+    print("PHASE 6F FINAL RESULTS")
     print("Sales report verified:", sales)
     print("Purchase report verified:", purchases)
     print("Inventory sample verified:", inventory)
@@ -388,7 +336,7 @@ def puzzle_discovery(page):
         raise RuntimeError("Report navigation incomplete")
 
     if not store_verified:
-        print("PHASE 6E: STORE SCOPE STILL UNVERIFIED")
+        print("PHASE 6F: STORE SCOPE STILL UNVERIFIED")
         raise RuntimeError("Inventory store scope unresolved")
 
-    print("PHASE 6E: PASSED")
+    print("PHASE 6F: PASSED")
