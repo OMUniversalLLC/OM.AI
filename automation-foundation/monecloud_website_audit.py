@@ -58,7 +58,7 @@ def open_report(page,path,approved):
     if path not in approved or DENY.search(path):return 'blocked'
     response=page.goto('https://'+HOST+path,wait_until='domcontentloaded',timeout=30000)
     if not response or response.status>=400 or observed_endpoint(page.url)!=path:return 'unverified'
-    page.wait_for_timeout(10000)
+    page.wait_for_timeout(6500)
     if page.locator('input[type=password]:visible').count():return 'authentication_required'
     return 'reached'
 
@@ -148,6 +148,17 @@ REPORT_POSTS={
     '/storeExpenses/index':'/storeExpenses/getExpensesSummary',
     '/pricebook/inventory':'/pricebook/inventorySummary',
     '/lottery/index':'/cloudLottery/getLotterySales',
+    '/fuelAudit/fuelMargins':'/fuelAudit/searchAudit',
+    '/fuelAudit/fuelPumpPrices':'/fuelAudit/fuelPrices',
+    '/fuelAudit/ustReadings':'/fuelAudit/searchTankReadings',
+    '/groceryAudit/atmCashDrops':'/shifts/searchAtmDrops',
+    '/groceryAudit/bankReconcilation':'/groceryAudit/getBankReconsilation',
+    '/groceryAudit/financialsIndex':'/groceryAudit/auditFinancials',
+    '/shifts/posTransactions':'/shifts/searchTransactionSummary',
+    '/storeExpenses/purchaseindex':'/storeExpenses/getExpensesSummary_new',
+    '/taxSummary/accountingSummary':'/taxSummary/getAccountantSummary',
+    '/taxSummary/monthlyTaxSummary':'/taxSummary/getMonthlyTaxSummary',
+    '/taxSummary/monthlyInvoicesMain':'/user/monthlyInvoices',
 }
 def permit_report_post(method, url, resource, navigation, origin_page):
     if method!='POST' or navigation or resource not in ('xhr','fetch'):
@@ -155,8 +166,96 @@ def permit_report_post(method, url, resource, navigation, origin_page):
     target=path_only(url)
     return bool(target and REPORT_POSTS.get(path_only(origin_page))==target)
 
+
+# V4 reviewed report tabs, discovered in the encrypted V3 catalog.
+TAB_MAP = {'/shifts/index': {'summaryPanel': 'Sales - Summary', 'dailySearchPanel': 'Sales - Day', 'dailyShiftsPanel': 'Sales - Shifts', 'bankDropNewPanel': 'Cash Drop'}, '/lottery/index': {'shiftLottoCountTab': 'Lottery - Shift Sales', 'inventoryAudit': 'Lottery - Instant Games', 'lotteryExpenses': 'Lottery - EFT'}, '/fuelAudit/fuelMargins': {'fuelMarginPanel': 'Fuel Margins'}, '/fuelAudit/fuelPumpPrices': {'pumpPrices': 'Pump Prices'}, '/fuelAudit/ustReadings': {'tankReadingPanel': 'UST Readings', 'scannedReportsPanel': 'CSLD Test Reports'}, '/groceryAudit/atmCashDrops': {'auditAtmPanel': 'ATM Cash Drops', 'cashDropPanel': 'Cash Drops'}, '/groceryAudit/bankReconcilation': {'auditAtmPanel': 'Banking'}, '/groceryAudit/financialsIndex': {'auditSalesPanel': 'Financial- Sales Summary', 'auditSettlementsPanel': 'Audit Financial Services - Settlements', 'auditCheckPanel': 'Check Cashing'}, '/shifts/posTransactions': {'transactionPanel': 'Transactions', 'voidItemsPanel': 'Void Items', 'priceDiffItemsPanel': 'Price Difference Items'}, '/storeExpenses/purchaseindex': {'summaryPanel': 'Operating Expenses - Summary', 'transactionsPanel': 'Operating Expenses - Ledger'}, '/taxSummary/accountingSummary': {'summarySearchPanel': 'Accountant Report Summary', 'Accountpanel': 'Accountant Report Day Wise', 'moneBalanceSheet': 'Balance sheet'}, '/taxSummary/monthlyInvoicesMain': {'monthlyInvoicePanel': 'Monthly Invoices'}, '/taxSummary/monthlyTaxSummary': {'summarySearchPanel': 'Income Statement', 'transactionsPanel': 'Payments Statement'}}
+ACCOUNT_EVIDENCE = r"""store => {
+ const visible=e=>!!e.getClientRects().length && getComputedStyle(e).visibility==='visible';
+ const norm=s=>String(s||'').trim().replace(/\s+/g,' ');
+ const leaves=[...document.querySelectorAll('a,span,label,div')].filter(e=>!e.children.length&&visible(e));
+ const ids=new Set();
+ for(const e of leaves){const m=norm(e.innerText).match(/^(\d{5,12})@[^\s@]+$/);if(m)ids.add(m[1]);}
+ const names=[...document.querySelectorAll('[id="loginUserInfo_location"],[id="loginUserInfo_location_mobile"]')].filter(visible).map(e=>norm(e.innerText)).filter(Boolean);
+ return {exact:ids.has(store),conflict:[...ids].some(x=>x!==store),names:[...new Set(names)],headers:names.length};
+}"""
+
+def evidence(page,store,company=None):
+    exact=False;conflict=False;names=set();headers=0
+    for f in page.frames:
+        if not observed_endpoint(f.url):continue
+        try:
+            x=f.evaluate(ACCOUNT_EVIDENCE,store);exact|=x['exact'];conflict|=x['conflict'];names.update(x['names']);headers+=x['headers']
+        except Exception:continue
+    if conflict or (company and names and names!={company}):status='conflicting_context'
+    elif exact:status='account_verified'
+    elif company and names=={company}:status='company_header_only'
+    else:status='account_context_unverified'
+    return status,names,headers
+
+
+def tab_control(page,panel,label):
+    # Only exact, visible anchors with an actual tab-navigation marker and exact local target.
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*',panel):return None
+    selectors=f'a[href="#{panel}"],a[data-target="#{panel}"],a[aria-controls="{panel}"]'
+    loc=page.locator(selectors).filter(has_text=re.compile(r'^\s*'+re.escape(label)+r'\s*$'))
+    if loc.count()!=1 or not loc.is_visible() or not loc.is_enabled():return None
+    ok=loc.evaluate("""e=>{const h=e.getAttribute('href');return (!h||h.startsWith('#'))&&(e.getAttribute('data-toggle')==='tab'||e.getAttribute('data-bs-toggle')==='tab'||e.getAttribute('role')==='tab')&&!e.hasAttribute('download')&&!e.hasAttribute('onclick')&&!e.closest('form,tbody,tfoot');}""")
+    return loc if ok else None
+
+
+def inspect_tabs(page,path,store,company):
+    results=[]
+    for panel,label in TAB_MAP.get(path,{}).items():
+        rec={'panel':panel,'label':label,'status':'unverified','frames':[]}
+        try:
+            state,_,_=evidence(page,store,company)
+            if observed_endpoint(page.url)!=path or state!='account_verified':rec['status']='account_not_verified';results.append(rec);break
+            target=page.locator('#'+panel)
+            if target.count()!=1:rec['status']='panel_missing_or_ambiguous'
+            elif target.is_visible():rec['status']='already_visible'
+            else:
+                control=tab_control(page,panel,label)
+                if control is None:rec['status']='tab_control_unverified'
+                else:
+                    control.click(trial=True,timeout=3000)
+                    control=tab_control(page,panel,label)
+                    if control is None:raise RuntimeError('Tab changed')
+                    control.click(timeout=3000)
+                    target.wait_for(state='visible',timeout=5000)
+                    page.wait_for_timeout(1800)
+                    rec['status']='activated'
+            if rec['status'] in ('activated','already_visible'):
+                state,_,_=evidence(page,store,company)
+                if observed_endpoint(page.url)!=path or state!='account_verified':rec['status']='context_changed'
+                else:rec['frames']=scan_page(page)
+        except Exception as exc:rec['status']=type(exc).__name__
+        results.append(rec)
+    return results
+
+
+def dictionary(pages):
+    out={}
+    for p in pages:
+        snapshots=[('',p.get('frames',[]))]+[(t['panel'],t.get('frames',[])) for t in p.get('tabs',[])]
+        for active,frames in snapshots:
+            for f in frames:
+                s=f.get('schema',{})
+                for t in s.get('tables',[]):
+                    if t['clone'] or not t['visible'] or not t['headers'] or re.search(r'password|credential|login',t['id'],re.I):continue
+                    if active and t['panel'] and t['panel']!=active:continue
+                    labels=[c['label'] for row in t['headers'] for c in row if c['label']]
+                    if not labels:continue
+                    anon=hashlib.sha256(json.dumps(t['headers'],sort_keys=True).encode()).hexdigest()[:16]
+                    key=p['path']+'#'+(t['panel'] or active or '_')+'#'+(t['id'] or 'header-'+anon)
+                    rec={'source_page':p['path'],'panel':t['panel'] or active,'table_id':t['id'],'headers':t['headers'],'column_counts':t['columnCounts'],'sample_types':t['sampleTypes'],'visible_rows':t['visibleRows'],'account_evidence':p.get('account_evidence','unverified'),'data_validation':'NOT_VERIFIED','store_scope':'NOT_VERIFIED','primary_key':'NOT_VERIFIED','filter_candidates':[{'form':x['id'],'fields':x['fields']} for x in s.get('forms',[]) if x['visible'] and x['id'] not in ('mapForm','attachmentForm') and not re.search(r'add|save|edit|password',x['id'],re.I)]}
+                    if key not in out or rec['visible_rows']>out[key]['visible_rows']:out[key]=rec
+    return out
+
 def catalog(ctx,page,store):
     approved=set(APPROVED); requests=set(); blocked=set(); pages=[]
+    state,names,_=evidence(page,store)
+    if state!='account_verified':raise RuntimeError('Dashboard identity not verified')
+    company=next(iter(names)) if len(names)==1 else None
     def gate(route):
         req=route.request;path=observed_endpoint(req.url)
         try: origin=req.frame.url
@@ -164,11 +263,14 @@ def catalog(ctx,page,store):
         if permit_report_post(req.method,req.url,req.resource_type,req.is_navigation_request(),origin):
             route.continue_();return
         if req.method not in ('GET','HEAD','OPTIONS') or (req.is_navigation_request() and path_only(req.url) not in approved) or (req.resource_type in ('xhr','fetch') and not path) or (path and DENY.search(path)):
-            blocked.add((req.method,path or '[unclassified]'));route.abort();return
+            blocked.add((req.method,path or '[unclassified]', observed_endpoint(origin) or '[unclassified]',req.resource_type));route.abort();return
         route.continue_()
     def response(r):
         path=observed_endpoint(r.url)
-        if path and r.request.resource_type in ('xhr','fetch','document'):requests.add((r.request.method,path,r.status,r.request.resource_type))
+        if path and r.request.resource_type in ('xhr','fetch','document'):
+            try: origin=observed_endpoint(r.request.frame.url) or '[unclassified]'
+            except Exception: origin='[unclassified]'
+            requests.add((r.request.method,path,r.status,r.request.resource_type,origin))
     ctx.route('**/*',gate);ctx.on('response',response)
     # Snapshot authenticated dashboard before reloading; inspect only exact allowlisted pages.
     for path in APPROVED:
@@ -177,18 +279,25 @@ def catalog(ctx,page,store):
             rec={'path':path,'status':status,'frames':[]}
             if status=='reached':
                 deadline=time.monotonic()+8
-                while not account_ok(page,store) and time.monotonic()<deadline:
-                    page.wait_for_timeout(500)
-                rec['account_context_verified']=account_ok(page,store)
-                # Avoid reading a report if account context is absent.
-                if rec['account_context_verified']:rec['frames']=scan_page(page)
-                else:rec['status']='account_context_unverified'
+                state,names,headers=evidence(page,store,company)
+                while state not in ('account_verified','conflicting_context') and time.monotonic()<deadline:
+                    page.wait_for_timeout(500);state,names,headers=evidence(page,store,company)
+                rec['account_context_verified']=state=='account_verified'
+                rec['account_evidence']=state
+                rec['identity_diagnostics']={'visible_location_headers':headers,'company_header_matches':bool(company and names=={company})}
+                if state=='account_verified' and observed_endpoint(page.url)==path:
+                    rec['frames']=scan_page(page)
+                    rec['tabs']=inspect_tabs(page,path,store,company)
+                else:rec['status']=state
             pages.append(rec)
         except Exception as exc:pages.append({'path':path,'status':type(exc).__name__,'frames':[]})
     links={c['path'] for rec in pages for f in rec['frames'] for c in f.get('schema',{}).get('controls',[]) if c['path']}
-    candidates=sorted(x for x in links if x not in approved and not DENY.search(x));index=summarize(pages)
-    report={'created_utc':datetime.now(timezone.utc).isoformat(),'mode':'protected_structural_discovery','pages':pages,'unvisited_candidates':candidates,'excluded_action_routes':sorted(x for x in links if DENY.search(x)),'observed_requests':[dict(method=m,path=p,status=s,resource=t) for m,p,s,t in sorted(requests)],'blocked_requests':[dict(method=m,path=p) for m,p in sorted(blocked)],'schema_index':index,'limitations':['Only approved static routes; no unknown controls clicked.','Only five previously observed, page-bound report POST patterns are allowed; all other non-GET/HEAD/OPTIONS and unknown navigation blocked. Report semantics are inferred from UI behavior, not server implementation.','Account context is not independent report scope.','No raw financial records intentionally captured. Structural labels and route metadata are private.','Backend database storage is not directly observable.']}
+    candidates=sorted(x for x in links if x not in approved and not DENY.search(x));data_dictionary=dictionary(pages);index={k:hashlib.sha256(json.dumps({'headers':v['headers'],'columns':v['column_counts']},sort_keys=True).encode()).hexdigest() for k,v in data_dictionary.items()}
+    report={'created_utc':datetime.now(timezone.utc).isoformat(),'mode':'protected_structural_discovery_v4','engine_version':4,'run_id':os.environ.get('GITHUB_RUN_ID',''),'commit':os.environ.get('GITHUB_SHA',''),'data_dictionary':data_dictionary,'pages':pages,'unvisited_candidates':candidates,'excluded_action_routes':sorted(x for x in links if DENY.search(x)),'observed_requests':[dict(method=m,path=p,status=s,resource=t,origin=o) for m,p,s,t,o in sorted(requests)],'blocked_requests':[dict(method=m,path=p,origin=o,resource=t) for m,p,o,t in sorted(blocked)],'schema_index':index,'limitations':['Only approved static routes and exact reviewed report tab anchors; no generic query or editing controls clicked.','Only 16 previously observed, page-bound report POST patterns are allowed (11 originating page pairs inferred from the V3 catalog); all other non-GET/HEAD/OPTIONS and unknown navigation blocked. Report semantics are inferred from UI behavior, not server implementation.','Account context is not independent report scope.','No raw financial records intentionally captured. Structural labels and route metadata are private.','Backend database storage is not directly observable.']}
     print('WIE approved routes:',len(approved),flush=True);print('WIE account-verified pages:',sum(x['status']=='reached' for x in pages),flush=True);print('WIE candidate routes:',len(candidates),flush=True);print('WIE indexed tables:',len(index),flush=True);print('WIE blocked request patterns:',len(blocked),flush=True)
+    print('WIE V4 report tabs inspected:',sum(len(p.get('tabs',[])) for p in pages),flush=True)
+    print('WIE V4 populated dictionary tables:',sum(v['visible_rows']>0 for v in data_dictionary.values()),flush=True)
+    print('WIE V4 dictionary entries:',len(data_dictionary),flush=True)
     return report
 
 def cloud(public,out):
@@ -210,11 +319,15 @@ def local_report(blob,private,root):
     if prior.exists():old=json.loads(prior.read_text(encoding='utf-8'))
     report['changes']={'baseline_exists':bool(old),'new':sorted(index.keys()-old.keys()),'changed':sorted(k for k in index.keys()&old.keys() if index[k]!=old[k]),'not_seen':sorted(old.keys()-index.keys())}
     safe_write(root,'audit_latest.json',report);safe_write(root,'schema_index.json',index)
+    safe_write(root,'master_data_dictionary.json',report.get('data_dictionary',{}))
     (root/'candidate_routes.txt').write_text('\n'.join(report['unvisited_candidates'])+'\n',encoding='utf-8')
     lines=['# OM AI private website catalog','','| Route | Status | Controls | Forms | Tables |','|---|---|---:|---:|---:|']
     for rec in report['pages']:
         schemas=[f['schema'] for f in rec['frames'] if 'schema' in f]
         lines.append('| '+rec['path']+' | '+rec['status']+' | '+' | '.join(str(sum(len(x[k]) for x in schemas)) for k in ('controls','forms','tables'))+' |')
+    lines+=['','## Report tabs','', '| Route | Tab | Status |','|---|---|---|']
+    for p in report['pages']:
+        for t in p.get('tabs',[]):lines.append('| '+p['path']+' | '+t['label']+' | '+t['status']+' |')
     lines+=['','## Candidate routes']+['- `'+x+'`' for x in report['unvisited_candidates']]+['','## Limitations']+['- '+x for x in report['limitations']]
     (root/'audit_latest.md').write_text('\n'.join(lines)+'\n',encoding='utf-8');print('Private catalog saved locally.')
 
@@ -232,7 +345,7 @@ def selftest():
         assert not permit_report_post('POST',base+target,'xhr',False,base+HOME)
         assert not permit_report_post('POST','https://other.test'+target,'xhr',False,base+origin)
     assert not permit_report_post('POST',base+'/shifts/save','xhr',False,base+'/shifts/index')
-    print('WIE V3 request policy tests passed.')
+    print('WIE V4 request policy tests passed.')
     opts={'headless':True}
     if os.environ.get('OM_TEST_CHROMIUM'):opts['executable_path']=os.environ['OM_TEST_CHROMIUM']
     with sync_playwright() as p:
@@ -246,6 +359,18 @@ def selftest():
             assert len(summarize([{'path':'/shifts/index','frames':[{'schema':r}]}]))==1
             page.locator('#dayResultsTable').evaluate('e=>e.hidden=true')
             assert not summarize([{'path':'/shifts/index','frames':[{'schema':page.evaluate(SCAN)}]}])
+            page.set_content('<a data-toggle="tab" href="#dailySearchPanel">Sales - Day</a><div id="dailySearchPanel" hidden></div><a href="#dailySearchPanel" onclick="alert(1)">Other</a>')
+            assert tab_control(page,'dailySearchPanel','Sales - Day') is not None
+            assert tab_control(page,'dailySearchPanel','Other') is None
+            page.locator('a').first.evaluate("e=>e.insertAdjacentHTML('afterend',e.outerHTML)")
+            assert tab_control(page,'dailySearchPanel','Sales - Day') is None
+            page.set_content('<span>12345@example.test</span><a id="loginUserInfo_location">Example Co</a>')
+            ev=page.evaluate(ACCOUNT_EVIDENCE,'12345');assert ev['exact'] and not ev['conflict'] and ev['names']==['Example Co']
+            page.locator('body').evaluate("e=>e.insertAdjacentHTML('beforeend','<span>99999@example.test</span>')")
+            assert page.evaluate(ACCOUNT_EVIDENCE,'12345')['conflict']
+            page.set_content('<table id="real"><thead><tr><th>Date</th><th>Sales</th></tr></thead><tbody><tr><td>11/01/2026</td><td>$123.45</td></tr></tbody></table><table class="DTFC_Cloned"><thead><tr><th>Date</th></tr></thead></table>')
+            schema=page.evaluate(SCAN);d=dictionary([{'path':'/shifts/index','account_evidence':'account_verified','frames':[{'schema':schema}]}]);assert len(d)==1 and list(d.values())[0]['store_scope']=='NOT_VERIFIED' and '123.45' not in json.dumps(d)
+            print('WIE V4 tab, account and dictionary tests passed.')
         finally:b.close()
     print('Website Intelligence Engine synthetic checks passed.')
 
