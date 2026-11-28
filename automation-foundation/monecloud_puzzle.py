@@ -259,7 +259,7 @@ def inspect_inventory_panel(context, store):
     return valid, store_verified
 
 
-def puzzle_discovery(page):
+def puzzle_discovery_v6f(page):
 
     print("PHASE 6F PUZZLE DISCOVERY STARTED")
 
@@ -340,3 +340,249 @@ def puzzle_discovery(page):
         raise RuntimeError("Inventory store scope unresolved")
 
     print("PHASE 6F: PASSED")
+
+
+# ==========================================
+# PHASE 6G: VERIFIED DIRECT REPORT ROUTES
+# ==========================================
+
+VERIFIED_ROUTES = {
+    "Store Sales": "/shifts/index",
+    "Grocery Sales": "/groceryAudit/index",
+    "Grocery Purchases": "/storeExpenses/index",
+    "Inventory": "/pricebook/inventory",
+}
+
+
+def direct_route(page, module):
+
+    if module not in VERIFIED_ROUTES:
+        raise RuntimeError("Report destination not approved")
+
+    path = VERIFIED_ROUTES[module]
+
+    response = page.goto(
+        "https://" + HOST + path,
+        wait_until="domcontentloaded",
+        timeout=60000,
+    )
+
+    if response is None:
+        raise RuntimeError("Missing report response")
+
+    print(module, "HTTP status:", response.status)
+
+    if response.status >= 400:
+        raise RuntimeError("Report unavailable")
+
+    target = urlsplit(page.url)
+
+    if (
+        target.scheme != "https"
+        or target.netloc != HOST
+        or target.path.rstrip("/") != path
+    ):
+        raise RuntimeError("Unexpected report redirect")
+
+    if page.locator(
+        "input[type=password]:visible"
+    ).count():
+        raise RuntimeError("Authentication required")
+
+    print(module, "direct route reached: True")
+
+
+def report_route_valid(page, module):
+
+    target = urlsplit(page.url)
+
+    return (
+        not page.is_closed()
+        and target.scheme == "https"
+        and target.netloc == HOST
+        and target.path.rstrip("/")
+            == VERIFIED_ROUTES[module]
+        and not page.locator(
+            "input[type=password]:visible"
+        ).count()
+    )
+
+
+def inspect_secondary_report(page, module):
+
+    deadline = time.monotonic() + 20
+
+    while time.monotonic() < deadline:
+
+        if not report_route_valid(page, module):
+            raise RuntimeError("Report destination changed")
+
+        table_count = page.locator(
+            'table:visible, [role="grid"]:visible'
+        ).count()
+
+        if table_count:
+            print(module, "visible tables:", table_count)
+            print(module, "route discovery: PASSED")
+            print(module, "business schema: NOT YET VERIFIED")
+            return True
+
+        page.wait_for_timeout(1000)
+
+    print(module, "route discovery: INCONCLUSIVE")
+
+    return False
+
+
+def puzzle_discovery(page):
+
+    from types import SimpleNamespace
+
+    print("================================")
+    print("PHASE 6G DIRECT REPORT DISCOVERY")
+    print("================================")
+
+    store = os.environ.get(
+        "MONECLOUD_STORE_ID", ""
+    ).strip()
+
+    if not store.isascii() or not store.isdigit():
+        raise RuntimeError("Invalid store configuration")
+
+    # Restrict inspections to the active report tab.
+    active_context = SimpleNamespace(pages=[page])
+
+    account_verified = any(
+        account_context(frame, store)
+        for frame in frames(active_context)
+    )
+
+    print("Account context matched:", account_verified)
+
+    if not account_verified:
+        raise RuntimeError("Account context not verified")
+
+    results = {
+        "Store Sales": False,
+        "Grocery Sales": False,
+        "Grocery Purchases": False,
+        "Inventory Sample": False,
+        "Inventory Store Scope": False,
+    }
+
+    # 1. STORE SALES
+
+    try:
+
+        direct_route(page, "Store Sales")
+
+        results["Store Sales"] = (
+            inspect_report(
+                active_context,
+                "Store Sales",
+                SALES_TABS,
+            )
+            and report_route_valid(page, "Store Sales")
+        )
+
+    except Exception as exc:
+
+        print("Store Sales error:", type(exc).__name__)
+
+    # 2. GROCERY PURCHASES
+
+    try:
+
+        direct_route(page, "Grocery Purchases")
+
+        results["Grocery Purchases"] = (
+            inspect_report(
+                active_context,
+                "Grocery Purchases",
+                PURCHASE_TABS,
+            )
+            and report_route_valid(page, "Grocery Purchases")
+        )
+
+    except Exception as exc:
+
+        print(
+            "Grocery Purchases error:",
+            type(exc).__name__,
+        )
+
+    # 3. GROCERY SALES
+
+    try:
+
+        direct_route(page, "Grocery Sales")
+
+        results["Grocery Sales"] = (
+            inspect_secondary_report(
+                page,
+                "Grocery Sales",
+            )
+        )
+
+    except Exception as exc:
+
+        print("Grocery Sales error:", type(exc).__name__)
+
+    # 4. INVENTORY SAMPLE AND STORE SCOPE
+
+    try:
+
+        direct_route(page, "Inventory")
+
+        sample, scope = inspect_inventory_panel(
+            active_context,
+            store,
+        )
+
+        route_ok = report_route_valid(page, "Inventory")
+
+        results["Inventory Sample"] = sample and route_ok
+        results["Inventory Store Scope"] = scope and route_ok
+
+    except Exception as exc:
+
+        print("Inventory error:", type(exc).__name__)
+
+    # INDEPENDENT VALIDATION RESULTS
+
+    print("================================")
+    print("PHASE 6G FINAL RESULTS")
+    print("================================")
+
+    for module, passed in results.items():
+
+        print(
+            module,
+            ":",
+            "PASSED" if passed else "UNVERIFIED",
+        )
+
+    print("Raw business records exported: 0")
+    print("Business editing controls clicked: 0")
+    print("Puzzle clicks performed: 0")
+
+    if not results["Inventory Store Scope"]:
+
+        print(
+            "Inventory export status: BLOCKED"
+        )
+
+    # Report discovery is independent of inventory.
+    # Inventory export remains blocked until verified.
+
+    if not (
+        results["Store Sales"]
+        and results["Grocery Purchases"]
+    ):
+        print("PHASE 6G REPORT DISCOVERY: INCOMPLETE")
+        raise RuntimeError(
+            "Required report structures not verified"
+        )
+
+    print("PHASE 6G REPORT DISCOVERY: PASSED")
+    print("Full data extraction: NOT YET VERIFIED")
