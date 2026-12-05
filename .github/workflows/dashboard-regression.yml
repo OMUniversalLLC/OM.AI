@@ -1,10 +1,10 @@
 name: Dashboard regression
 on:
   pull_request:
-    paths: ['index.html', 'tests/performance*', '.github/workflows/dashboard-regression.yml']
+    paths: ['index.html', 'tests/performance*', 'tests/platform*', '.github/workflows/dashboard-regression.yml']
   push:
     branches: [main]
-    paths: ['index.html', 'tests/performance*', '.github/workflows/dashboard-regression.yml']
+    paths: ['index.html', 'tests/performance*', 'tests/platform*', '.github/workflows/dashboard-regression.yml']
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,8 @@ jobs:
       - run: node tests/performance.test.mjs
       - run: node tests/performance_reads.test.mjs
       - run: node tests/performance_review.test.mjs
+      - run: node tests/platform_states.test.mjs
       - run: pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
       - run: python tests/performance_browser.py
+      - run: python tests/platform_browser.py
