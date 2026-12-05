@@ -31,7 +31,9 @@ with sync_playwright() as p:
             page.evaluate('(view)=>location.hash=view',view);page.wait_for_timeout(120)
             if not page.locator('#view').inner_text().strip():missing.append(view)
             excess=page.evaluate('document.documentElement.scrollWidth-window.innerWidth')
-            if excess>1:overflow.append({'route':view,'pixels':excess})
+            if excess>1:
+                nodes=page.locator('#view *').evaluate_all('(nodes)=>nodes.filter(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1&&!n.closest(".table-wrap,.v14-chart-wrap")}).map(n=>({tag:n.tagName,id:n.id,classes:n.className,right:n.getBoundingClientRect().right,position:getComputedStyle(n).position})).slice(0,12)')
+                overflow.append({'route':view,'pixels':excess,'elements':nodes})
         print(json.dumps({'width':width,'routes_checked':len(routes),'page_errors':errors,'empty_views':missing,'overflow':overflow}))
         assert not errors, errors
         assert not missing, missing
