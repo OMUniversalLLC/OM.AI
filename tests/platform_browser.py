@@ -9,7 +9,7 @@ with sync_playwright() as p:
     options={'headless':True}
     if os.environ.get('OM_TEST_CHROMIUM'):options['executable_path']=os.environ['OM_TEST_CHROMIUM']
     browser=p.chromium.launch(**options)
-    for width in [1440,390]:
+    for width in [1440,390,320]:
         page=browser.new_page(viewport={'width':width,'height':900})
         errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         def route(r):
@@ -32,7 +32,7 @@ with sync_playwright() as p:
             if not page.locator('#view').inner_text().strip():missing.append(view)
             excess=page.evaluate('document.documentElement.scrollWidth-window.innerWidth')
             if excess>1:
-                nodes=page.locator('#view *').evaluate_all('(nodes)=>nodes.filter(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1&&!n.closest(".table-wrap,.v14-chart-wrap")}).map(n=>({tag:n.tagName,id:n.id,classes:n.className,right:n.getBoundingClientRect().right,position:getComputedStyle(n).position})).slice(0,12)')
+                nodes=page.locator('#view *').evaluate_all('(nodes)=>nodes.filter(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1&&!n.closest(".table-wrap,.v14-chart-wrap")}).map(n=>({tag:n.tagName,id:n.id,text:n.innerText.slice(0,100),parent:n.parentElement.className,classes:n.className,right:n.getBoundingClientRect().right,position:getComputedStyle(n).position})).slice(0,12)')
                 overflow.append({'route':view,'pixels':excess,'elements':nodes})
         print(json.dumps({'width':width,'routes_checked':len(routes),'page_errors':errors,'empty_views':missing,'overflow':overflow}))
         assert not errors, errors

@@ -2,7 +2,7 @@
 
 ## Scope and limits
 
-Reviewed current website code, both repository workflows, and the two owner-supplied Apps Script sources. Tested all 28 current dashboard routes at 1440px and 390px using synthetic missing-source responses. These checks found no page crashes, empty views or horizontal overflow. They do not prove live data correctness, populated-chart layout, authenticated response speed, or device connectivity.
+Reviewed current website code, both repository workflows, and the two owner-supplied Apps Script sources. Tested all 28 current dashboard routes using synthetic missing-source responses. Desktop checks passed; CI exposed mobile traffic-button overflow, also reproduced locally at 320px, and a fix was added. Checks now cover 1440px, 390px and 320px. They do not prove live data correctness, populated-chart layout, authenticated response speed, or device connectivity.
 
 Baseline source-analysis/sanitization, Wi-Fi ingest, external-feed status, gateway privacy, import validation and six Python monitoring/scheduling tests passed. Existing loading and mocked authenticated-overview tests also pass. Recent GitHub workflow checks were successful when inspected; workflow success alone is not business-data verification.
 
@@ -11,6 +11,7 @@ Baseline source-analysis/sanitization, Wi-Fi ingest, external-feed status, gatew
 1. **Misleading Elistars error state:** a failed source read was displayed as no imported settlement records. Preserve the error and explicitly mark availability unverified. Regression reproduced the failure before the fix.
 2. **Overlapping report loading state:** an older request cleared the busy flag while a newer request was active. Only the latest request may clear that flag. Regression reproduced the failure before the fix.
 3. **Production route-test gap:** older broad browser tests target the demo preview. Add desktop/mobile route checks against the current index.html to CI. Existing demo tests remain separate.
+4. **Mobile traffic overflow:** the related-view button's non-wrapping text overflowed its card. Module-card buttons now wrap within their available width; the test includes 320px screens and reports overflowing elements.
 
 ## Remaining problems / unverified integrations
 

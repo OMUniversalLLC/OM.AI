@@ -35,6 +35,7 @@
 .camera-score dl div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
 .camera-score dd{margin:0;font-weight:800;white-space:nowrap}
 .camera-score-controls label{cursor:pointer}
+.workspace-module-card .btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .camera-score-controls input{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
 .camera-score-controls:focus-within label{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:1050px){.camera-score-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -345,7 +346,7 @@ function renderFuelSources(){let fuel=state.data.fuelSources||{sources:[],latest
 }
 
 function moduleCard(name, description, view) {
-  return `<article class="panel"><h3>${esc(name)}</h3><p>${esc(description)}</p><button type="button" class="btn btn-sm" data-nav="${view}">Open ${esc(name)}</button></article>`;
+  return `<article class="panel workspace-module-card"><h3>${esc(name)}</h3><p>${esc(description)}</p><button type="button" class="btn btn-sm" data-nav="${view}">Open ${esc(name)}</button></article>`;
 }
 function workspaceGroup(title, entries) {
   return section(title,'') + `<div class="grid-3">${entries.map(entry=>moduleCard(...entry)).join('')}</div>`;
