@@ -22,6 +22,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: node tests/performance.test.mjs
+      - run: node tests/performance_reads.test.mjs
       - run: pip install playwright==1.51.0
       - run: python -m playwright install --with-deps chromium
       - run: python tests/performance_browser.py
