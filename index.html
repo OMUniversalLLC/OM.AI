@@ -778,14 +778,14 @@ const sheetModules={
   team:['master','Mercury_Tasks'],purchases:['monecloud','vendor_purchase_issues'],alerts:['monecloud','vendor_open_actions']
 };
 // Private MoneCloud review. Requires an authorized session.
-let mcReview=null, mcRequest=0;
+let mcReview=null, mcRequest=0, mcPending=null;
 const mcSchemas={
  sync_runs:'run_id,observed_utc,source,status,rows_read,rows_staged,rows_rejected,message_code',
  daily_sales_staging:'store_id,business_date,source_period,fuel_volume_gallons,fuel_sales_cents,grocery_sales_cents,lottery_sales_cents,lottery_payouts_cents,financial_services_cents,non_fuel_subtotal_cents,tax_collected_cents,reported_total_cents,calculated_total_cents,residual_cents,mop_ebt_cents,local_credits_cents,local_payments_cents,paid_in_out_cents,cash_drop_cents,atm_drop_cents,difference_cents,validation_status,scope_status,source_run_id,observed_utc',
  monthly_sales_staging:'store_id,report_period,metric_group,metric,amount_cents,count,period_status,scope_status,source_run_id,observed_utc',
  reconciliation_issues:'store_id,business_date,issue_code,reported_total_cents,calculated_total_cents,residual_cents,status,source_run_id,observed_utc'
 };
-function mcReset(){mcRequest++;mcReview=null;}
+function mcReset(){mcRequest++;mcReview=null;mcPending=null;}
 function mcRecords(name,rows){
  const fields=mcSchemas[name].split(',');
  if(JSON.stringify(rows[0])!==JSON.stringify(fields))throw Error('Unexpected '+name+' header.');
@@ -852,6 +852,11 @@ function renderMcReview(){
  '<div class="panel"><h3>Monthly source metrics</h3>'+mcTable(['Group','Metric','Amount','Count'],s.monthly.map(r=>[r.metric_group,r.metric,mcMoney(r.amount_cents),r.count]))+'</div>';
 }
 async function readMcReview(){
+ if(mcPending)return mcPending;
+ const pending=mcReadSnapshot();mcPending=pending;
+ try{return await pending;}finally{if(mcPending===pending)mcPending=null;}
+}
+async function mcReadSnapshot(){
  if(!sheetsSignedIn()||!storesSheets.monecloud[1])return;
  const request=++mcRequest,{auth,token}=sheets,book=storesSheets.monecloud[1];
  const current=()=>request===mcRequest&&auth===sheets.auth&&sheetsSignedIn()&&book===storesSheets.monecloud[1];
@@ -860,19 +865,23 @@ async function readMcReview(){
   if(!current())return;
   if(meta.properties?.title!=='OM AI Private Operations Data')throw Error('Unexpected workbook title.');
   const raw={};
-  for(const name of Object.keys(mcSchemas)){
-   const grid=meta.sheets.find(x=>x.properties.title===name)?.properties.gridProperties;
+  await v14Parallel(Object.keys(mcSchemas),async name=>{
+   if(!current())return;
+   const properties=meta.sheets.find(x=>x.properties.title===name)?.properties;
+   const grid=properties?.gridProperties;
    const width=mcSchemas[name].split(',').length;
-   if(!grid||grid.columnCount<width||grid.rowCount>20000)throw Error('Missing tab or review limit exceeded.');
+   const last=properties?.lastRow??grid?.rowCount;
+   if(!grid||grid.columnCount<width||!Number.isInteger(last)||last<0||last>grid.rowCount||last>20000)throw Error('Missing tab or review limit exceeded.');
    raw[name]=[];
-   for(let first=1;first<=grid.rowCount;first+=1000){
+   for(let first=1;first<=last;first+=1000){
     if(!current())return;
-    const range="'"+name+"'!A"+first+':'+columnLabel(width)+Math.min(first+999,grid.rowCount);
+    const range="'"+name+"'!A"+first+':'+columnLabel(width)+Math.min(first+999,last);
     const v=await getSheet('monecloud','/values/'+encodeURIComponent(range),{valueRenderOption:'UNFORMATTED_VALUE'},token);
     if(!current())return;
     raw[name].push(...(v.values||[]));
    }
-  }
+  });
+  if(!current())return;
   const snapshot=mcSnapshot(raw);
   if(!current())return;mcReview=snapshot;
  }catch(e){if(!current())return;mcReview={error:'Private review unavailable: '+e.message};}
