@@ -1038,7 +1038,9 @@ document.addEventListener('click',event=>{
   refreshSheets();
 });
 let lastSheetView;
+function v15RawReportsOpen(){const raw=document.querySelector('details.v14-raw');return !raw||raw.open;}
 function updateSheetsForView(){
+  if(!v15RawReportsOpen())return;
   if(lastSheetView===state.view)return;
   lastSheetView=state.view;
   if(!sheetsSignedIn())return;
@@ -1051,7 +1053,7 @@ function updateSheetsForView(){
 }
 setInterval(()=>{
   if(sheets.token&&!sheetsSignedIn()){if(!omLocal)cloudForget();resetSheets();renderView();}
-  if(sheetsSignedIn()&&!document.hidden){
+  if(sheetsSignedIn()&&!document.hidden&&v15RawReportsOpen()){
     if(demo&&v13IsView(state.view)){if(!v13Select(state.view).busy)v13Read(state.view);return;}
     if(state.view==='traffic')readTrafficSheets();
     if(demo&&state.view==='salesreview')readMcReview();
@@ -1200,7 +1202,9 @@ document.addEventListener('click',e=>{const p=e.target.closest('[data-v13-page]'
 const v14Routes=new Set(['overview','workspace','intelligence','historical','insights','predict','impact','salesreview','products','purchases','fuel','lottery','finance','control','team','reports','alerts','compliance','settings','orchestrator','localops','watch','wifi','pc','traffic','cameras','radar']);
 const v14SalesRoutes=new Set(['overview','historical','intelligence','insights','predict','impact']);
 const v14Palette=['#6366f1','#0ea5a4','#f59e0b','#e879a2','#6482aa'];
-let v14Epoch=0,v14Cache=new Map(),v14Meta=new Map(),v14Runs=new Map(),v14Filters={year:2026,start:'2026-01-01',end:'2026-12-31',metric:'sales',group:'month',compare:true};
+// Default to recent supported records; the source catalog currently ends in 2026.
+const v15InitialEnd=[v14TodayIso(),'2026-12-31'].sort()[0],v15InitialStart=[v14AddDays(v15InitialEnd,-59),'2026-01-01'].sort().at(-1);
+let v14Epoch=0,v14Cache=new Map(),v14Meta=new Map(),v14Runs=new Map(),v14Filters={year:2026,start:v15InitialStart,end:v15InitialEnd,metric:'sales',group:'month',compare:false};
 let v14Tables=new Map(),v14Search='';
 function v14Reset(){v141Reset();v14Epoch++;v14Cache.clear();v14Meta.clear();v14Runs.clear();v14Tables.clear();v14Search='';}
 const v14Norm=x=>String(x??'').trim().toLowerCase().replace(/\s+/g,' ');
@@ -1261,6 +1265,7 @@ function v14Wrap(view){return `<section class="v14-dashboard" data-v141-theme="$
 function v14Paint(view){let el=document.getElementById('v14Analytics');if(el?.dataset.v14View===view&&sheetsSignedIn())el.innerHTML=v14Markup(view);}
 async function v14Load(view,force=false){if(!sheetsSignedIn()||omLocal||!v14Routes.has(view))return;if(!v14SalesRoutes.has(view)&&!Object.hasOwn(v14Specs,view))return;let specs=v14Specs[view];if(specs&&!specs.length)return;let current=v14Runs.get(view);if(current?.busy||(!force&&(current?.data||current?.error)&&Date.now()-current.at<300000))return;let e=v14Epoch,auth=sheets.auth,f={...v14Filters},run={busy:true,at:Date.now()};v14Runs.set(view,run);v14Paint(view);try{run.data=v14SalesRoutes.has(view)?await v14SalesLoad(f,(done,total)=>{run.done=done;run.total=total;if(e===v14Epoch&&v14Runs.get(view)===run){const n=document.querySelector('#v14Analytics .v14-empty');if(n&&state.view===view)n.textContent='Reading authorized report blocks · '+done+' / '+total;}}):await v14Parallel(specs,x=>v14Safe(...x));if(view==='overview'){run.busy=false;if(e===v14Epoch&&v14Runs.get(view)===run)v14Paint(view);run.extra=await v14Parallel([['exports','v13_grocery_ledger_snapshot',20],['monecloud','vendor_open_actions',4],['master','Mercury_Tasks',25]],x=>v14Safe(...x));}if(view==='lottery'||view==='finance')await readMcReview();}catch(err){run.error=String(err.message);}finally{run.busy=false;if(e===v14Epoch&&auth===sheets.auth&&sheetsSignedIn()&&v14Runs.get(view)===run)v14Paint(view);}}
 function v14Refresh(view){v14Epoch++;v14Cache.clear();v14Meta.clear();v14Runs.clear();v14Load(view,true);}
+document.addEventListener('toggle',event=>{if(event.target.matches?.('details.v14-raw')&&event.target.open){lastSheetView=undefined;updateSheetsForView();}},true);
 document.addEventListener('click',e=>{if(!sheetsSignedIn()||omLocal)return;let t=e.target;if(t.closest('[data-v14-refresh]')){if(state.view==='salesreview')readMcReview();else if(state.view==='lottery'){mcReset();v14Refresh(state.view);}else if(state.view==='workspace'||!Object.hasOwn(v14Specs,state.view)&&!v14SalesRoutes.has(state.view)){refreshPublicWorkspace();}else v14Refresh(state.view);}if(t.closest('[data-v14-apply]')){let year=Number(document.getElementById('v14Year').value),start=document.getElementById('v14Start').value,end=document.getElementById('v14End').value,metric=document.getElementById('v14Metric').value,group=document.getElementById('v14Group').value,compare=document.getElementById('v14Compare').checked;if(![2025,2026].includes(year)||!v14Date(start)||!v14Date(end)||start>end||!start.startsWith(String(year))||!end.startsWith(String(year))||!Object.hasOwn(v14Metric,metric)||!['day','week','month'].includes(group)){notify('Select a valid date range within the chosen year.',true);return;}v14Filters={year,start,end,metric,group,compare:year===2026&&compare};for(let route of v14SalesRoutes)v14Runs.delete(route);v14Load(state.view,true);}let id=t.closest('[data-v14-export]')?.dataset.v14Export;if(id)v14Export(id);});
 document.addEventListener('change',e=>{if(!sheetsSignedIn()||omLocal)return;if(e.target.id==='v14Year'){let y=e.target.value;document.getElementById('v14Start').value=y+'-01-01';document.getElementById('v14End').value=y+'-12-31';let c=document.getElementById('v14Compare');c.disabled=y!=='2026';c.checked=y==='2026';}if(e.target.matches('[data-v14-search]')){v14Search=e.target.value;v14Paint(state.view);}});
 
@@ -1339,6 +1344,7 @@ async function readWorkspaceSources(view){
 }
 function refreshPublicWorkspace(){
   if(demo&&!omLocal&&sheetsSignedIn()&&(v14SalesRoutes.has(state.view)||Object.hasOwn(v14Specs,state.view)))v14Refresh(state.view);
+  if(!v15RawReportsOpen())return;
   if(v13IsView(state.view)){if(sheetsSignedIn())v13Read(state.view);else cloudOpen();return;}
   if(['localops','pc','wifi','watch','orchestrator'].includes(state.view)){omLocalRefresh();return;}
   if(['overview','intelligence','insights'].includes(state.view)){if(sheetsSignedIn())intelRead();else cloudOpen();return;}
