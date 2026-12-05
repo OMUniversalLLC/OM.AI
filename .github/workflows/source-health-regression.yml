@@ -1,0 +1,20 @@
+name: External source health regression
+on:
+  pull_request:
+    paths: ['apps-script/Monitor.gs', 'tests/source-health.test.mjs', '.github/workflows/source-health-regression.yml']
+  push:
+    branches: [main]
+    paths: ['apps-script/Monitor.gs', 'tests/source-health.test.mjs', '.github/workflows/source-health-regression.yml']
+permissions:
+  contents: read
+jobs:
+  source-health:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/source-health.test.mjs

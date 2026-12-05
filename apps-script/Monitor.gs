@@ -53,6 +53,7 @@ function omWeather_(store,lat,lon){
   var hourly=omJson_(hourlyUrl,head);
   var period=(hourly.properties&&hourly.properties.periods||[])[0];
   var notices=omJson_('https://api.weather.gov/alerts/active?point='+lat.toFixed(4)+','+lon.toFixed(4),head);
+  if(!Array.isArray(notices.features))throw new Error('NWS alerts response is missing its feature list.');
   var now=omNow_(), signals=[];
   if(period){
     var chance=(period.probabilityOfPrecipitation||{}).value;
@@ -67,7 +68,7 @@ function omWeather_(store,lat,lon){
       source_key:'nws-alert|'+String(p.id||a.id||p.sent||''),expires_at:String(p.expires||''),severity:String(p.severity||'Moderate')});
   });
   var added=omSaveSignals_(store.store_id,signals);
-  return {source:'NWS weather',status:'ok',detail:'Forecast '+(period?period.shortForecast:'unavailable')+' · active alerts: '+(notices.features||[]).length,added:added,observed_at:now};
+  return {source:'NWS weather',status:period?'ok':'partial',detail:'Forecast '+(period?period.shortForecast:'unavailable')+' · active alerts: '+notices.features.length,added:added,observed_at:now};
 }
 function omTomTom_(store,lat,lon) {
   var key=omProps_().getProperty('TOMTOM_API_KEY');if(!key)return {source:'TomTom traffic',status:'not_configured'};
@@ -85,10 +86,11 @@ function omTomTom_(store,lat,lon) {
   var bbox=[lon-londelta,lat-latdelta,lon+londelta,lat+latdelta].map(function(n){return n.toFixed(5);}).join(',');
   var fields='{incidents{type,properties{id,iconCategory,magnitudeOfDelay,events{description,code},startTime,endTime,from,to,length,delay,roadNumbers}}}';
   var incidentUrl='https://api.tomtom.com/traffic/services/5/incidentDetails?bbox='+bbox+'&fields='+encodeURIComponent(fields)+'&language=en-US&timeValidityFilter=present&key='+encodeURIComponent(key);
-  var incidentStatus='';
+  var incidentStatus='',incidentVerified=false;
   try {
     var response=omJson_(incidentUrl);
-    var incidents=response.incidents||[];
+    if(!Array.isArray(response.incidents))throw new Error('Incident response is missing its incident list.');
+    var incidents=response.incidents;
     incidents.slice(0,15).forEach(function(incident){
       var p=incident.properties||{}, first=(p.events||[])[0]||{};
       signals.push({source:'TomTom',kind:'traffic_incident',observed_at:now,title:'Traffic incident: '+(first.description||p.from||'road issue'),
@@ -96,8 +98,9 @@ function omTomTom_(store,lat,lon) {
         source_url:'https://www.tomtom.com/traffic-index/',source_key:'tomtom-incident|'+store.store_id+'|'+(p.id||p.startTime||first.description)});
     });
     incidentStatus=incidents.length+' incident(s) reported in approx 4-mile box';
+    incidentVerified=true;
   }catch(e){incidentStatus='Incident feed unavailable: '+e.message;}
-  return {source:'TomTom traffic',status:segment.currentSpeed!=null?'ok':'partial',detail:(segment.currentSpeed==null?'Speed unavailable':segment.currentSpeed+' km/h near store')+' · '+incidentStatus,
+  return {source:'TomTom traffic',status:segment.currentSpeed!=null&&incidentVerified?'ok':'partial',detail:(segment.currentSpeed==null?'Speed unavailable':segment.currentSpeed+' km/h near store')+' · '+incidentStatus,
     added:omSaveSignals_(store.store_id,signals),observed_at:now};
 }
 function omNews_(store){
@@ -109,7 +112,7 @@ function omNews_(store){
     var res=UrlFetchApp.fetch(url,{muteHttpExceptions:true,timeout:18000});
     if(res.getResponseCode()!==200)throw new Error('News feed HTTP '+res.getResponseCode());
     var xml=XmlService.parse(res.getContentText());
-    var channel=xml.getRootElement().getChild('channel');if(!channel)return;
+    var channel=xml.getRootElement().getChild('channel');if(!channel)throw new Error('News response is missing its RSS channel.');
     channel.getChildren('item').slice(0,7).forEach(function(item){
       var title=String(item.getChildText('title')||'').trim(), link=String(item.getChildText('link')||'');
       var pub=String(item.getChildText('pubDate')||'');
