@@ -1,0 +1,27 @@
+name: Dashboard regression
+on:
+  pull_request:
+    paths: ['index.html', 'tests/performance*', '.github/workflows/dashboard-regression.yml']
+  push:
+    branches: [main]
+    paths: ['index.html', 'tests/performance*', '.github/workflows/dashboard-regression.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: node tests/performance.test.mjs
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/performance_browser.py
