@@ -138,6 +138,12 @@ function renderView(){
   const compactReports=analytics&&(v14SalesRoutes.has(view)||Object.hasOwn(v14Specs,view)||view==='salesreview');
   const rawView=view==='workspace'&&analytics?'':compactReports?'<details class="v14-raw"><summary>Original source reports and controls</summary>'+originalView+'</details>':originalView;
   node.innerHTML=(analytics?v14Wrap(view):'')+rawView;
+   if(demo && !omLocal && sheetsSignedIn() &&
+      ['overview','pc','cameras','orchestrator','traffic'].includes(view)){
+      node.insertAdjacentHTML('afterbegin',
+        '<div class="panel" id="omUnifiedPanel">Reading live OM AI status...</div>');
+      omUnifiedRefresh();
+   }
   updateSheetsForView();
   if(analytics)v14Load(view);
   if(document.getElementById('omLocalTelemetry'))omLocalRefresh();
@@ -147,6 +153,180 @@ function renderView(){
   $('#page-title').textContent=titleMap[state.view];
   document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===state.view));
 }
+
+// OM_AI_UNIFIED_STATUS_V1
+let omUnifiedCache = null;
+let omUnifiedBusy = false;
+
+function omUnifiedPaint(node, data, error) {
+    if (!node) return;
+
+    if (error) {
+        node.innerHTML =
+            '<h3>Live OM AI Intelligence</h3>' +
+            '<p class="muted">Source unavailable. Check private synchronization and gateway setup.</p>' +
+            '<button class="btn" data-unified-refresh>Retry</button>';
+        return;
+    }
+
+    const timestamp = Date.parse(data.timestamp || '');
+    const age = Date.now() - timestamp;
+    const fresh =
+        Number.isFinite(age) &&
+        age >= 0 &&
+        age <= 900000;
+
+    const systemAvailable =
+        fresh && data['system.source_status'] === 'available';
+
+    const camerasAvailable =
+        fresh && data['cameras.source_available'] === true;
+
+    function metric(key, allowed, suffix = '') {
+        const value = data[key];
+
+        if (!allowed ||
+            typeof value !== 'number' ||
+            !Number.isFinite(value)) return 'Unavailable';
+
+        return esc(String(value) + suffix);
+    }
+
+    const items = [
+        ['CPU', metric('system.cpu_percent', systemAvailable, '%')],
+        ['RAM', metric('system.ram_percent', systemAvailable, '%')],
+        ['Available RAM', metric('system.ram_available_gb', systemAvailable, ' GB')],
+        ['Disk free', metric('system.disk_free_gb', systemAvailable, ' GB')],
+        ['Camera registry', metric('cameras.engine_reported_total', camerasAvailable)],
+        ['Reported online', metric('cameras.reported_online', camerasAvailable)],
+        ['Reported offline', metric('cameras.reported_offline', camerasAvailable)],
+        ['API interfaces', metric('summary.interfaces_responding', fresh)]
+    ];
+
+    node.innerHTML =
+        '<h3>Live OM AI Intelligence</h3>' +
+        '<p class="small muted">' +
+        esc(fresh ? 'Current snapshot' : 'Snapshot stale or unavailable') +
+        ' | ' + esc(String(data.timestamp || 'Unknown time')) +
+        '</p><div class="kpis">' +
+        items.map(([label,value]) =>
+            '<article class="kpi"><div class="label">' +
+            esc(label) +
+            '</div><div class="value">' +
+            value +
+            '</div></article>'
+        ).join('') +
+        '</div><p class="small muted">' +
+        'Camera statuses are engine-reported. Traffic counting accuracy requires separate verification.' +
+        '</p><button class="btn" data-unified-refresh>Refresh</button>';
+}
+
+async function omUnifiedRefresh(force = false) {
+    const node = document.getElementById('omUnifiedPanel');
+
+    if (!node || !sheetsSignedIn() || omLocal || document.hidden) {
+        return;
+    }
+
+    const auth = sheets.auth;
+    const token = sheets.token;
+
+    if (!force && omUnifiedCache &&
+        omUnifiedCache.auth === auth &&
+        Date.now() - omUnifiedCache.at < 300000) {
+
+        omUnifiedPaint(node, omUnifiedCache.data);
+        return;
+    }
+
+    if (omUnifiedBusy) return;
+
+    omUnifiedBusy = true;
+
+    try {
+        const meta = await getSheet('traffic', '', {}, token);
+
+        const tab = 'OM_AI_Unified_Status';
+
+        const p = meta.sheets?.find(
+            s => s.properties?.title === tab
+        )?.properties;
+
+        if (!p ||
+            !Number.isInteger(p.lastRow) ||
+            p.lastRow < 2 ||
+            p.lastRow > 1000) {
+            throw Error('Unified status tab unavailable');
+        }
+
+        const range = "'" + tab + "'!A1:B" + p.lastRow;
+
+        const result = await getSheet(
+            'traffic',
+            '/values/' + encodeURIComponent(range),
+            {valueRenderOption:'UNFORMATTED_VALUE'},
+            token
+        );
+
+        if (auth !== sheets.auth ||
+            token !== sheets.token ||
+            !sheetsSignedIn()) return;
+
+        const rows = result.values;
+
+        if (!Array.isArray(rows) ||
+            rows[0]?.[0] !== 'Metric' ||
+            rows[0]?.[1] !== 'Value') {
+            throw Error('Unexpected status schema');
+        }
+
+        const data = Object.create(null);
+
+        for (const row of rows.slice(1)) {
+            if (Array.isArray(row) &&
+                typeof row[0] === 'string') {
+                data[row[0]] = row[1];
+            }
+        }
+
+        omUnifiedCache = {
+            auth,
+            at: Date.now(),
+            data
+        };
+
+        omUnifiedPaint(
+            document.getElementById('omUnifiedPanel'),
+            data
+        );
+
+    } catch (err) {
+
+        if (auth === sheets.auth &&
+            token === sheets.token &&
+            sheetsSignedIn()) {
+
+            omUnifiedPaint(
+                document.getElementById('omUnifiedPanel'),
+                null,
+                true
+            );
+        }
+
+    } finally {
+        omUnifiedBusy = false;
+    }
+}
+
+document.addEventListener('click', event => {
+    if (event.target.closest('[data-unified-refresh]')) {
+        omUnifiedRefresh(true);
+    }
+});
+
+setInterval(() => omUnifiedRefresh(), 60000);
+
+
 function section(title,sub,right=''){return `<div class="section-top"><div><h2>${title}</h2><p>${sub}</p></div>${right}</div>`;}
 function chart(rows,field,kind='sales'){
   const data=(rows||[]).filter(x=>Number.isFinite(Number(x[field]))&&x[field]!==null&&x[field]!=='').slice(-35);
